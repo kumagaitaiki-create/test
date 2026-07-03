@@ -1,6 +1,7 @@
 package com.example.cobolassistant;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -22,6 +23,9 @@ import java.util.regex.Pattern;
  */
 public class CobolParser {
 
+    private static final List<String> SUMMARY_START_KEYWORDS = List.of("概要", "処理概要", "機能概要");
+    private static final List<String> SUMMARY_END_KEYWORDS = List.of("入力", "出力", "更新履歴", "変更履歴", "処理内容", "注意事項");
+
     private static final Pattern PROGRAM_ID_PATTERN = Pattern.compile("(?im)^\\s*PROGRAM-ID\\.\\s+([A-Z0-9_-]+)");
     private static final Pattern CALL_PATTERN = Pattern.compile("(?im)\\bCALL\\s+['\"]?([A-Z0-9_-]+)['\"]?");
     private static final Pattern COPY_PATTERN = Pattern.compile("(?im)\\bCOPY\\s+([A-Z0-9_-]+)");
@@ -33,6 +37,9 @@ public class CobolParser {
             throw new IllegalArgumentException("COBOLソースが空です。内容を確認してください。");
         }
 
+        // 追加機能:
+        // 概要抽出機能
+        String extractedOverview = extractOverviewSection(source);
         String normalized = normalizeForParse(source);
 
         String programName = extractProgramName(normalized);
@@ -42,7 +49,55 @@ public class CobolParser {
         List<String> fdFiles = extractUnique(FD_PATTERN, normalized);
         Map<String, Integer> operationCounts = countOperations(normalized);
 
-        return new ParseResult(programName, callTargets, copyBooks, selectFiles, fdFiles, operationCounts);
+        return new ParseResult(programName, callTargets, copyBooks, selectFiles, fdFiles, operationCounts, extractedOverview);
+    }
+
+    // 追加機能:
+    // 概要抽出機能
+    private String extractOverviewSection(String source) {
+        List<String> lines = Arrays.asList(source.split("\\r?\\n"));
+        int startIndex = findStartLineIndex(lines);
+        if (startIndex < 0) {
+            return "";
+        }
+
+        StringBuilder summary = new StringBuilder();
+        for (int i = startIndex; i < lines.size(); i++) {
+            String current = lines.get(i).trim();
+            if (isSummaryEndLine(current, i > startIndex)) {
+                break;
+            }
+            if (!current.isEmpty()) {
+                summary.append(current).append(System.lineSeparator());
+            }
+        }
+        return summary.toString().trim();
+    }
+
+    private int findStartLineIndex(List<String> lines) {
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i).trim();
+            if (containsAnyKeyword(line, SUMMARY_START_KEYWORDS)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private boolean isSummaryEndLine(String line, boolean allowEndCheck) {
+        if (!allowEndCheck || line.isEmpty()) {
+            return false;
+        }
+        return containsAnyKeyword(line, SUMMARY_END_KEYWORDS);
+    }
+
+    private boolean containsAnyKeyword(String line, List<String> keywords) {
+        for (String keyword : keywords) {
+            if (line.contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private String normalizeForParse(String source) {
@@ -106,7 +161,8 @@ public class CobolParser {
             List<String> copyBooks,
             List<String> selectFiles,
             List<String> fdFiles,
-            Map<String, Integer> operationCounts
+            Map<String, Integer> operationCounts,
+            String extractedOverview
     ) {
     }
 }
