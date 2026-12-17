@@ -10,7 +10,7 @@
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
-    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+    <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
       <ComboBox x:Name="EditMode" Width="140" SelectedIndex="0" Margin="4"
                 SelectionChanged="EditMode_SelectionChanged">
         <ComboBoxItem Content="選択"/>
@@ -43,9 +43,11 @@
       </Button>
       <Button x:Name="DeleteAnnotationButton" Content="選択した図形を削除"
               Click="DeleteAnnotationButton_Click" IsEnabled="False"/>
+      <Button x:Name="OcrButton" Content="OCRで文字を読み取る"
+              Click="OcrButton_Click" Margin="4"/>
       <TextBlock Text="文字は四隅で拡大・縮小、上下中央で高さ、左右中央で幅を変更。矢印は始点からドラッグで描画"
-                 VerticalAlignment="Center" Margin="8"/>
-    </StackPanel>
+                 VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420" Margin="8"/>
+    </WrapPanel>
     <Border Grid.Row="1" Background="#E7EDF3">
       <Canvas x:Name="ImageCanvas" ClipToBounds="True" Focusable="True"
               MouseLeftButtonDown="ImageCanvas_MouseLeftButtonDown"

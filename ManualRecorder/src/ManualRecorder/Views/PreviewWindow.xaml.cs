@@ -734,6 +734,32 @@ public sealed partial class PreviewWindow : Window
         Redraw();
     }
 
+    private async void OcrButton_Click(object sender, RoutedEventArgs e)
+    {
+        OcrButton.IsEnabled = false;
+        try
+        {
+            var result = await new LocalOcrService().RecognizeAsync(_editor.Image);
+            var currentDescription = DescriptionBox.Text == "この画面で行う操作を入力してください"
+                ? ""
+                : StepDescription;
+            var dialog = new OcrAssistantWindow(result, currentDescription) { Owner = this };
+            if (dialog.ShowDialog() == true)
+            {
+                DescriptionBox.Text = dialog.SuggestedDescription;
+                DescriptionBox.Foreground = Brushes.Black;
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "OCR", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            OcrButton.IsEnabled = true;
+        }
+    }
+
     private void UndoButton_Click(object sender, RoutedEventArgs e) => UndoEdit();
     private void RedoButton_Click(object sender, RoutedEventArgs e) => RedoEdit();
 
