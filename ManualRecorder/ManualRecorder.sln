@@ -6,6 +6,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ManualRecorder", "src\Manua
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ManualRecorder.Tests", "tests\ManualRecorder.Tests\ManualRecorder.Tests.csproj", "{1AE9D8CD-1AE2-4D27-96AD-5B1A5F11C222}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ManualRecorder.Wpf.Tests", "tests\ManualRecorder.Wpf.Tests\ManualRecorder.Wpf.Tests.csproj", "{C24A54AD-7133-4E0E-A619-C47BA4D2B333}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -20,5 +22,9 @@ Global
 		{1AE9D8CD-1AE2-4D27-96AD-5B1A5F11C222}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1AE9D8CD-1AE2-4D27-96AD-5B1A5F11C222}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1AE9D8CD-1AE2-4D27-96AD-5B1A5F11C222}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C24A54AD-7133-4E0E-A619-C47BA4D2B333}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C24A54AD-7133-4E0E-A619-C47BA4D2B333}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C24A54AD-7133-4E0E-A619-C47BA4D2B333}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C24A54AD-7133-4E0E-A619-C47BA4D2B333}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

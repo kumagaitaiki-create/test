@@ -5,6 +5,7 @@ dotnet --info
 dotnet restore .\ManualRecorder.sln
 dotnet build .\ManualRecorder.sln --configuration Release --no-restore
 dotnet test .\tests\ManualRecorder.Tests\ManualRecorder.Tests.csproj --configuration Release --no-build
+dotnet test .\tests\ManualRecorder.Wpf.Tests\ManualRecorder.Wpf.Tests.csproj --configuration Release --no-build
 
 $publish = Join-Path $PSScriptRoot "publish"
 Remove-Item $publish -Recurse -Force -ErrorAction SilentlyContinue

@@ -6,10 +6,18 @@ public sealed partial class TextInputWindow : Window
 {
     public string InputText => TextBox.Text;
 
-    public TextInputWindow()
+    public TextInputWindow(string? initialText = null)
     {
         InitializeComponent();
-        Loaded += (_, _) => TextBox.Focus();
+        if (initialText != null)
+        {
+            TextBox.Text = initialText;
+        }
+        Loaded += (_, _) =>
+        {
+            TextBox.Focus();
+            TextBox.SelectAll();
+        };
     }
 
     private void Add_Click(object sender, RoutedEventArgs e)

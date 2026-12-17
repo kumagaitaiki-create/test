@@ -57,7 +57,7 @@ GitHub Actionsで「Manual Recorder Windows build」を手動実行し、`Manual
 2. 撮影方式を設定し、必要に応じてショートカットを有効化します。
 3. 「撮影して手順追加」を押します。
 4. アクティブウィンドウを撮る場合はウィンドウ一覧から対象を選びます。
-5. プレビューでマスキング、赤枠、切り抜きを行います。文字・「→」はクリックして追加後、ドラッグして位置を調整できます。
+5. プレビューでマスキング、赤枠、切り抜きを行います。文字は文字モードで画像をクリックして追加し、選択枠をドラッグして移動、四隅のハンドルで縦横比を保って拡大・縮小、ダブルクリックで編集できます。矢印は矢印モードで始点からドラッグして描き、半透明プレビューを確認してから確定します。選択した矢印は移動・端点変更・削除ができます。
 6. 操作説明・補足・注意事項を入力し、「手順として登録」を押します。
 7. 左側の一覧で選択、削除、上下移動、説明編集、画像再編集を行います。
 8. 「保存」でJSONとPNG付きプロジェクトを保存します。
@@ -69,6 +69,7 @@ GitHub Actionsで「Manual Recorder Windows build」を手動実行し、`Manual
 
 ```powershell
 dotnet test .\tests\ManualRecorder.Tests\ManualRecorder.Tests.csproj
+dotnet test .\tests\ManualRecorder.Wpf.Tests\ManualRecorder.Wpf.Tests.csproj
 ```
 
-手動確認項目と実行可能範囲は[TEST_RESULTS.md](TEST_RESULTS.md)、操作手順は[USER_GUIDE.md](USER_GUIDE.md)を参照してください。
+Windows向けビルドスクリプトは、ポータブルなコアテストとWPF画像編集サービスのテストを両方実行します。手動確認項目と実行可能範囲は[TEST_RESULTS.md](TEST_RESULTS.md)、操作手順は[USER_GUIDE.md](USER_GUIDE.md)を参照してください。

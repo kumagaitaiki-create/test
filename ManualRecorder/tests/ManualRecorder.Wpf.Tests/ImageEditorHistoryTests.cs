@@ -1,0 +1,158 @@
+using System;
+using System.Runtime.ExceptionServices;
+using System.Threading;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using ManualRecorder.Models;
+using ManualRecorder.Services;
+using Xunit;
+
+namespace ManualRecorder.Wpf.Tests;
+
+public sealed class ImageEditorHistoryTests
+{
+    [Fact]
+    public void UndoRedo_TracksAnnotationsInOperationOrder_AndClearsRedoOnNewEdit()
+    {
+        RunSta(() =>
+        {
+            var editor = new ImageEditorService(CreateImage());
+            editor.AddRectangle(new Int32Rect(5, 5, 20, 20));
+            editor.AddArrow(new Point(10, 10), new Point(40, 40));
+            editor.AddText(new Point(20, 20), "文字");
+
+            Assert.Equal(3, editor.Annotations.Count);
+            Assert.True(editor.Undo());
+            Assert.Equal(2, editor.Annotations.Count);
+            Assert.True(editor.Undo());
+            Assert.Single(editor.Annotations);
+            Assert.True(editor.Redo());
+            Assert.Equal(2, editor.Annotations.Count);
+            Assert.True(editor.Redo());
+            Assert.Equal(3, editor.Annotations.Count);
+
+            Assert.True(editor.Undo());
+            editor.AddText(new Point(30, 30), "新しい操作");
+            Assert.False(editor.CanRedo);
+        });
+    }
+
+    [Fact]
+    public void Masking_UndoRedoRestoresPixels()
+    {
+        RunSta(() =>
+        {
+            var editor = new ImageEditorService(CreateImage());
+            editor.Mask(new Int32Rect(2, 2, 10, 10));
+            Assert.Equal(0, GetPixel(editor.Image, 5, 5).R);
+            Assert.True(editor.Undo());
+            Assert.Equal(255, GetPixel(editor.Image, 5, 5).R);
+            Assert.True(editor.Redo());
+            Assert.Equal(0, GetPixel(editor.Image, 5, 5).R);
+        });
+    }
+
+    [Fact]
+    public void TextResizeAndArrowEndpointChangesAreUndoableAsSingleOperations()
+    {
+        RunSta(() =>
+        {
+            var editor = new ImageEditorService(CreateImage());
+            var text = editor.AddText(new Point(15, 15), "resize me");
+            var beforeResize = editor.CaptureSnapshot();
+            var originalFont = text.FontSize;
+            editor.ResizeText(text.Id, new Rect(text.X, text.Y, text.Width * 2, text.Height * 2),
+                originalFont * 2);
+            editor.CommitChange(beforeResize, "文字サイズを変更");
+            Assert.True(editor.FindAnnotationForTest(text.Id).FontSize > originalFont);
+            Assert.True(editor.Undo());
+            Assert.Equal(originalFont, editor.FindAnnotationForTest(text.Id).FontSize);
+            editor.ResizeText(text.Id, new Rect(text.X, text.Y, text.Width, text.Height), 1);
+            Assert.Equal(14, editor.FindAnnotationForTest(text.Id).FontSize);
+
+            var arrow = editor.AddArrow(new Point(10, 10), new Point(30, 30));
+            var beforeArrow = editor.CaptureSnapshot();
+            editor.SetArrowEndpoint(arrow.Id, false, new Point(60, 45));
+            editor.CommitChange(beforeArrow, "矢印の方向を変更");
+            Assert.Equal(new Point(60, 45), editor.FindAnnotationForTest(arrow.Id).End);
+            Assert.True(editor.Undo());
+            Assert.Equal(new Point(30, 30), editor.FindAnnotationForTest(arrow.Id).End);
+        });
+    }
+
+    [Fact]
+    public void HistoryKeepsAtLeastFiftyRecentOperations()
+    {
+        RunSta(() =>
+        {
+            var editor = new ImageEditorService(CreateImage());
+            for (var index = 0; index < 60; index++)
+            {
+                editor.AddArrow(new Point(index, 0), new Point(index, 20));
+            }
+            var undoCount = 0;
+            while (editor.Undo())
+            {
+                undoCount++;
+            }
+            Assert.Equal(50, undoCount);
+            Assert.Equal(10, editor.Annotations.Count);
+        });
+    }
+
+    private static BitmapSource CreateImage()
+    {
+        const int width = 100;
+        const int height = 100;
+        var pixels = new byte[width * height * 4];
+        for (var index = 0; index < pixels.Length; index += 4)
+        {
+            pixels[index] = 255;
+            pixels[index + 1] = 255;
+            pixels[index + 2] = 255;
+            pixels[index + 3] = 255;
+        }
+        var image = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null,
+            pixels, width * 4);
+        image.Freeze();
+        return image;
+    }
+
+    private static Color GetPixel(BitmapSource image, int x, int y)
+    {
+        var pixels = new byte[4];
+        image.CopyPixels(new Int32Rect(x, y, 1, 1), pixels, 4, 0);
+        return Color.FromArgb(pixels[3], pixels[2], pixels[1], pixels[0]);
+    }
+
+    private static void RunSta(Action action)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception exception)
+            {
+                failure = exception;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        if (failure != null)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+    }
+}
+
+internal static class ImageEditorTestExtensions
+{
+    internal static EditableAnnotation FindAnnotationForTest(this ImageEditorService editor, Guid id) =>
+        editor.Annotations.Find(item => item.Id == id)
+        ?? throw new InvalidOperationException("Annotation missing.");
+}

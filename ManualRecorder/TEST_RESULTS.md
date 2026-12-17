@@ -10,6 +10,9 @@
 - 生成確認済み: `publish/ManualRecorder.exe`（PE32+ Windows x86-64、約186MB）
 - 2026-12-17: 文字・矢印のドラッグ配置変更後もReleaseビルド成功（警告0件・エラー0件）、コアテスト6件成功
 - コアテストはLinux上に.NET 8ランタイムがないため、`DOTNET_ROLL_FORWARD=Major`で.NET 10ランタイムを使用
+- 画像編集改善: `dotnet build ManualRecorder/ManualRecorder.sln -c Release` 成功。WPFサービスのUndo/Redo、履歴上限、マスキング復元、文字リサイズ、矢印端点変更を検証するWindows向けテスト4件を追加。
+- 画像編集改善: コアテスト6件成功。WPFテストはLinuxに`Microsoft.WindowsDesktop.App 8.0`がないため実行不可（ビルドは成功）。`build.ps1`でWindows上のWPFテストを実行するよう設定。
+- WPFの実際のマウス操作、画面表示、DPI挙動、Word出力との連携はこのLinux環境では未確認。Windowsでの手動確認が必要。
 
 現在の環境ではWindows上で動作するWPFアプリを直接起動できず、Inno Setupがないため`ManualRecorder_Setup.exe`は未生成です。Windows固有のスクリーンショット、ショートカット、インストール、アンインストールは未実施です。
 
