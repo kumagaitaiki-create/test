@@ -8,6 +8,8 @@
 - 2026-12-17: ポータブルなコアテスト6件すべて成功
 - 2026-12-17: `win-x64`自己完結型発行成功
 - 生成確認済み: `publish/ManualRecorder.exe`（PE32+ Windows x86-64、約186MB）
+- 2026-12-17: 文字・矢印のドラッグ配置変更後もReleaseビルド成功（警告0件・エラー0件）、コアテスト6件成功
+- コアテストはLinux上に.NET 8ランタイムがないため、`DOTNET_ROLL_FORWARD=Major`で.NET 10ランタイムを使用
 
 現在の環境ではWindows上で動作するWPFアプリを直接起動できず、Inno Setupがないため`ManualRecorder_Setup.exe`は未生成です。Windows固有のスクリーンショット、ショートカット、インストール、アンインストールは未実施です。
 

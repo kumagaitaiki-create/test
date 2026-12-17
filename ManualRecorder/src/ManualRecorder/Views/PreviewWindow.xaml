@@ -11,7 +11,8 @@
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-      <ComboBox x:Name="EditMode" Width="140" SelectedIndex="0" Margin="4">
+      <ComboBox x:Name="EditMode" Width="140" SelectedIndex="0" Margin="4"
+                SelectionChanged="EditMode_SelectionChanged">
         <ComboBoxItem Content="マスキング"/>
         <ComboBoxItem Content="赤枠"/>
         <ComboBoxItem Content="矢印"/>
@@ -20,7 +21,9 @@
       </ComboBox>
       <Button x:Name="UndoButton" Content="取り消し" Click="UndoButton_Click"/>
       <Button x:Name="RedoButton" Content="やり直し" Click="RedoButton_Click"/>
-      <TextBlock Text="画像上でドラッグして編集" VerticalAlignment="Center" Margin="8"/>
+      <Button x:Name="DeleteAnnotationButton" Content="選択した文字・矢印を削除"
+              Click="DeleteAnnotationButton_Click"/>
+      <TextBlock Text="文字・→は画像をクリックして追加し、追加後にドラッグで移動" VerticalAlignment="Center" Margin="8"/>
     </StackPanel>
     <Border Grid.Row="1" Background="#E7EDF3">
       <Canvas x:Name="ImageCanvas" ClipToBounds="True"

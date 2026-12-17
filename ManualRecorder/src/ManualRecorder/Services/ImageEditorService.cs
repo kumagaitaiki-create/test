@@ -53,17 +53,10 @@ public sealed class ImageEditorService
 
     public void Arrow(Point start, Point end)
     {
-        Apply(source => Draw(source, context =>
-        {
-            var pen = new Pen(Brushes.Red, Math.Max(3, Image.PixelWidth / 300.0))
-            {
-                EndLineCap = PenLineCap.Triangle
-            };
-            context.DrawLine(pen, start, end);
-        }));
+        Text(start, "→", true);
     }
 
-    public void Text(Point point, string text)
+    public void Text(Point point, string text, bool isArrow = false)
     {
         if (string.IsNullOrWhiteSpace(text) || text.Length > 500)
         {
@@ -71,18 +64,21 @@ public sealed class ImageEditorService
         }
         Apply(source => Draw(source, context =>
         {
-            var typeface = new Typeface("Meiryo");
+            var typeface = new Typeface(isArrow ? "Segoe UI Symbol" : "Meiryo");
             var formatted = new FormattedText(
                 text,
                 CultureInfo.GetCultureInfo("ja-JP"),
                 FlowDirection.LeftToRight,
                 typeface,
-                Math.Max(18, Image.PixelWidth / 40.0),
+                Math.Max(18, Image.PixelWidth / 40.0) * (isArrow ? 1.5 : 1.0),
                 Brushes.Red,
                 1.0);
-            context.DrawRectangle(Brushes.White, new Pen(Brushes.Red, 2),
-                new Rect(point, new Size(formatted.Width + 8, formatted.Height + 6)));
-            context.DrawText(formatted, point);
+            if (!isArrow)
+            {
+                context.DrawRectangle(Brushes.White, new Pen(Brushes.Red, 2),
+                    new Rect(point, new Size(formatted.Width + 8, formatted.Height + 6)));
+            }
+            context.DrawText(formatted, new Point(point.X + (isArrow ? 0 : 4), point.Y + (isArrow ? 0 : 3)));
         }));
     }
 
