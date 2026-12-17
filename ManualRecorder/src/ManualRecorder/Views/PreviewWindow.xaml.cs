@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,6 +11,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using ManualRecorder.Models;
 using ManualRecorder.Services;
+using Path = System.Windows.Shapes.Path;
 
 namespace ManualRecorder.Views;
 
@@ -33,6 +35,8 @@ public sealed partial class PreviewWindow : Window
 
     private readonly ImageEditorService _editor;
     private readonly bool _sensitiveConfirmation;
+    private readonly bool _textCorrectionEnabled;
+    private readonly string _textCorrectionModelDirectory;
     private readonly Dictionary<Guid, FrameworkElement> _annotationVisuals = new();
     private readonly List<Thumb> _selectionHandles = new();
     private Guid? _selectedId;
@@ -62,19 +66,41 @@ public sealed partial class PreviewWindow : Window
     public string StepNote => NoteBox.Text.Trim();
     public string StepCaution => CautionBox.Text.Trim();
 
-    public PreviewWindow(BitmapSource image, bool sensitiveConfirmation, bool isReplacement)
+    public PreviewWindow(
+        BitmapSource image,
+        bool sensitiveConfirmation,
+        bool isReplacement,
+        bool textCorrectionEnabled = false,
+        string textCorrectionModelDirectory = "")
     {
         InitializeComponent();
         Owner = Application.Current.MainWindow;
         _editor = new ImageEditorService(image);
         _sensitiveConfirmation = sensitiveConfirmation;
+        _textCorrectionEnabled = textCorrectionEnabled;
+        _textCorrectionModelDirectory = textCorrectionModelDirectory;
+        if (textCorrectionEnabled)
+        {
+            TextCorrectionButton.IsEnabled = true;
+            TextCorrectionButton.ToolTip = "入力した文章だけをPC内で添削します。画像はAIに渡しません。";
+            TextCorrectionStatusText.Text = string.IsNullOrWhiteSpace(textCorrectionModelDirectory) ||
+                !Directory.Exists(textCorrectionModelDirectory)
+                ? "モデル未設定のため利用できません。設定を確認してください。"
+                : "画像は解析せず、文章だけを添削します。";
+        }
+        else
+        {
+            TextCorrectionStatusText.Text = "設定でAI文章添削を有効にすると利用できます。";
+        }
         _editor.HistoryChanged += Editor_HistoryChanged;
         SizeChanged += (_, _) => Redraw();
         Loaded += (_, _) => Redraw();
-        Closed += (_, _) => _editor.ClearHistory();
+        Closed += PreviewWindow_Closed;
         UpdateHistoryButtons();
         UpdateEditModeHint();
     }
+
+    private void PreviewWindow_Closed(object? sender, EventArgs e) => _editor.ClearHistory();
 
     public void SetExistingText(string description, string note, string caution)
     {
@@ -758,6 +784,31 @@ public sealed partial class PreviewWindow : Window
         finally
         {
             OcrButton.IsEnabled = true;
+        }
+    }
+
+    private void TextCorrectionButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_textCorrectionEnabled)
+        {
+            return;
+        }
+
+        var sourceText = DescriptionBox.Text == "この画面で行う操作を入力してください"
+            ? ""
+            : StepDescription;
+        if (string.IsNullOrWhiteSpace(sourceText))
+        {
+            MessageBox.Show(this, "先に操作説明を入力してください。", "AI文章添削",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var dialog = new TextCorrectionWindow(sourceText, _textCorrectionModelDirectory) { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            DescriptionBox.Text = dialog.CorrectedText;
+            DescriptionBox.Foreground = Brushes.Black;
         }
     }
 

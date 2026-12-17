@@ -135,6 +135,8 @@ public sealed class CoreTests
         Assert.True(settings.SensitiveConfirmationEnabled);
         Assert.False(settings.FullScreenEnabled);
         Assert.Equal("", settings.HotKey);
+        Assert.False(settings.TextCorrectionEnabled);
+        Assert.Equal("", settings.TextCorrectionModelDirectory);
     }
 
     [Fact]

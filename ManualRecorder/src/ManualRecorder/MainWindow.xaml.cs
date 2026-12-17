@@ -96,7 +96,12 @@ public sealed partial class MainWindow : Window
 
     private void AddTextOnlyStepButton_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new TextOnlyStepWindow { Owner = this };
+        var dialog = new TextOnlyStepWindow(
+            textCorrectionEnabled: _viewModel.Settings.TextCorrectionEnabled,
+            textCorrectionModelDirectory: _viewModel.Settings.TextCorrectionModelDirectory)
+        {
+            Owner = this
+        };
         if (dialog.ShowDialog() != true)
         {
             return;
@@ -209,7 +214,9 @@ public sealed partial class MainWindow : Window
 
     private void ShowPreview(BitmapSource image)
     {
-        var preview = new PreviewWindow(image, _viewModel.Settings.SensitiveConfirmationEnabled, false);
+        var preview = new PreviewWindow(image, _viewModel.Settings.SensitiveConfirmationEnabled, false,
+            _viewModel.Settings.TextCorrectionEnabled,
+            _viewModel.Settings.TextCorrectionModelDirectory);
         preview.Owner = this;
         if (preview.ShowDialog() != true)
         {
@@ -258,7 +265,9 @@ public sealed partial class MainWindow : Window
                 _viewModel.SelectedStep.Description,
                 _viewModel.SelectedStep.Note,
                 _viewModel.SelectedStep.Caution,
-                isEditing: true)
+                isEditing: true,
+                textCorrectionEnabled: _viewModel.Settings.TextCorrectionEnabled,
+                textCorrectionModelDirectory: _viewModel.Settings.TextCorrectionModelDirectory)
             {
                 Owner = this
             };
@@ -270,7 +279,9 @@ public sealed partial class MainWindow : Window
             }
             return;
         }
-        var dialog = new TextInputWindow();
+        var dialog = new TextInputWindow(_viewModel.SelectedStep.Description,
+            _viewModel.Settings.TextCorrectionEnabled,
+            _viewModel.Settings.TextCorrectionModelDirectory);
         dialog.Owner = this;
         if (dialog.ShowDialog() != true)
         {
@@ -297,7 +308,9 @@ public sealed partial class MainWindow : Window
             var path = ProjectStorageService.ResolveProjectImage(
                 _viewModel.Project.ProjectDirectory, _viewModel.SelectedStep.ImageFile);
             var source = BitmapImageFileLoader.LoadFromFile(path);
-            var preview = new PreviewWindow(source, _viewModel.Settings.SensitiveConfirmationEnabled, true);
+            var preview = new PreviewWindow(source, _viewModel.Settings.SensitiveConfirmationEnabled, true,
+                _viewModel.Settings.TextCorrectionEnabled,
+                _viewModel.Settings.TextCorrectionModelDirectory);
             preview.SetExistingText(_viewModel.SelectedStep.Description,
                 _viewModel.SelectedStep.Note, _viewModel.SelectedStep.Caution);
             preview.Owner = this;

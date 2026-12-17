@@ -20,6 +20,8 @@ public sealed partial class SettingsWindow : Window
         RememberCheck.IsChecked = settings.RememberSettings;
         HotKeyBox.SelectedIndex = settings.HotKey == "Ctrl+Shift+F9" ? 1 : 0;
         ImageDirectoryBox.Text = settings.ImageSaveDirectory;
+        TextCorrectionEnabledCheck.IsChecked = settings.TextCorrectionEnabled;
+        TextCorrectionModelDirectoryBox.Text = settings.TextCorrectionModelDirectory;
     }
 
     private void FullScreenCheck_Checked(object sender, RoutedEventArgs e)
@@ -43,6 +45,18 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
+    private void TextCorrectionDirectoryButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = "Qwen3-0.6B ONNXモデルのフォルダーを選択"
+        };
+        if (dialog.ShowDialog() == true)
+        {
+            TextCorrectionModelDirectoryBox.Text = dialog.FolderName;
+        }
+    }
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         if (CaptureModeBox.SelectedIndex == 2 && FullScreenCheck.IsChecked != true)
@@ -58,6 +72,8 @@ public sealed partial class SettingsWindow : Window
         _settings.RememberSettings = RememberCheck.IsChecked == true;
         _settings.HotKey = HotKeyBox.SelectedIndex == 1 ? "Ctrl+Shift+F9" : "";
         _settings.ImageSaveDirectory = ImageDirectoryBox.Text.Trim();
+        _settings.TextCorrectionEnabled = TextCorrectionEnabledCheck.IsChecked == true;
+        _settings.TextCorrectionModelDirectory = TextCorrectionModelDirectoryBox.Text.Trim();
         DialogResult = true;
     }
 }

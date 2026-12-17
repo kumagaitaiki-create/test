@@ -58,6 +58,7 @@
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="90"/>
         <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
@@ -68,10 +69,17 @@
       <TextBox x:Name="DescriptionBox" Grid.Column="1" Height="46" TextWrapping="Wrap" AcceptsReturn="True"
                Text="この画面で行う操作を入力してください" Foreground="Gray"
                GotFocus="DescriptionBox_GotFocus"/>
+      <StackPanel Grid.Column="2" Margin="4,0,0,0">
+        <Button x:Name="TextCorrectionButton" Content="AIで文章を整える"
+                Click="TextCorrectionButton_Click" IsEnabled="False"
+                ToolTip="設定でローカルAI文章添削を有効にしてください"/>
+        <TextBlock x:Name="TextCorrectionStatusText" FontSize="11" Foreground="#64748B"
+                   TextWrapping="Wrap" MaxWidth="190"/>
+      </StackPanel>
       <TextBlock Grid.Row="1" Text="補足説明" Margin="4"/>
-      <TextBox x:Name="NoteBox" Grid.Row="1" Grid.Column="1" Margin="4"/>
+      <TextBox x:Name="NoteBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="4"/>
       <TextBlock Grid.Row="2" Text="注意事項" Margin="4"/>
-      <TextBox x:Name="CautionBox" Grid.Row="2" Grid.Column="1" Margin="4"/>
+      <TextBox x:Name="CautionBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="4"/>
     </Grid>
     <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
       <Button Content="撮り直す" Click="RetakeButton_Click"/>

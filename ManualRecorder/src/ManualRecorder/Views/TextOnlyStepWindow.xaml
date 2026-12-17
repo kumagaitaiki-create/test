@@ -11,7 +11,15 @@
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
-    <TextBlock Text="操作説明（必須）"/>
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <TextBlock Text="操作説明（必須）" VerticalAlignment="Center"/>
+      <Button x:Name="TextCorrectionButton" Grid.Column="1" Content="AIで文章を整える"
+              Click="TextCorrectionButton_Click" Visibility="Collapsed"/>
+    </Grid>
     <TextBox x:Name="DescriptionBox" Grid.Row="1" Margin="0,6,0,10"
              AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
              MaxLength="10000"/>
