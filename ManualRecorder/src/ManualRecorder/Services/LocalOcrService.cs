@@ -114,35 +114,75 @@ public sealed class LocalOcrService
     }
 }
 
-public enum OcrDescriptionTemplate
+public enum OcrAction
 {
     Click,
     Enter,
     Select,
-    Verify,
-    PlainText
+    Verify
+}
+
+public enum OcrTargetType
+{
+    Button,
+    InputField,
+    CheckBox,
+    Tab,
+    MenuItem,
+    Other
 }
 
 public static class OcrDescriptionComposer
 {
-    public static string CreateCandidate(IEnumerable<string> selectedText, OcrDescriptionTemplate template)
+    public static string CreateCandidate(
+        IEnumerable<string> selectedText,
+        OcrAction action,
+        OcrTargetType targetType,
+        string inputValue,
+        string confirmationText)
     {
-        var text = string.Join("、", selectedText
+        var target = string.Join("、", selectedText
             .Select(item => item.Trim())
             .Where(item => item.Length > 0));
-        if (text.Length == 0)
+        if (target.Length == 0)
         {
             return "";
         }
 
-        return template switch
+        var actionText = action switch
         {
-            OcrDescriptionTemplate.Click => $"「{text}」をクリックします。",
-            OcrDescriptionTemplate.Enter => $"「{text}」を入力します。",
-            OcrDescriptionTemplate.Select => $"「{text}」を選択します。",
-            OcrDescriptionTemplate.Verify => $"「{text}」を確認します。",
-            OcrDescriptionTemplate.PlainText => text,
-            _ => throw new ArgumentOutOfRangeException(nameof(template))
+            OcrAction.Click => $"「{target}」{TargetTypeName(targetType)}をクリック",
+            OcrAction.Enter when !string.IsNullOrWhiteSpace(inputValue) =>
+                $"「{target}」{TargetTypeName(targetType)}に「{inputValue.Trim()}」と入力",
+            OcrAction.Enter => "",
+            OcrAction.Select => $"「{target}」{TargetTypeName(targetType)}を選択",
+            OcrAction.Verify => $"「{target}」が表示されていることを確認します。",
+            _ => throw new ArgumentOutOfRangeException(nameof(action))
         };
+        if (actionText.Length == 0)
+        {
+            return "";
+        }
+        if (action == OcrAction.Verify)
+        {
+            return actionText;
+        }
+        if (string.IsNullOrWhiteSpace(confirmationText))
+        {
+            return $"{actionText}します。";
+        }
+        var actionWithConfirmation = $"{actionText}し、「{confirmationText.Trim()}」が表示されたことを確認します。";
+        return actionWithConfirmation;
     }
+
+    private static string TargetTypeName(OcrTargetType targetType) => targetType switch
+    {
+        OcrTargetType.Button => "ボタン",
+        OcrTargetType.InputField => "入力欄",
+        OcrTargetType.CheckBox => "チェックボックス",
+        OcrTargetType.Tab => "タブ",
+        OcrTargetType.MenuItem => "メニュー項目",
+        OcrTargetType.Other => "",
+        _ => throw new ArgumentOutOfRangeException(nameof(targetType))
+    };
 }

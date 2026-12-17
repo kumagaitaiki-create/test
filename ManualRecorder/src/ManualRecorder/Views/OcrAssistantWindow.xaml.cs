@@ -27,17 +27,30 @@ public sealed partial class OcrAssistantWindow : Window
             return;
         }
 
-        if (TemplateList.SelectedItem is not ComboBoxItem { Tag: string templateName } ||
-            !System.Enum.TryParse<OcrDescriptionTemplate>(templateName, out var template))
+        if (ActionList.SelectedItem is not ComboBoxItem { Tag: string actionName } ||
+            !System.Enum.TryParse<OcrAction>(actionName, out var action) ||
+            TargetTypeList.SelectedItem is not ComboBoxItem { Tag: string targetTypeName } ||
+            !System.Enum.TryParse<OcrTargetType>(targetTypeName, out var targetType))
         {
-            MessageBox.Show(this, "操作説明のテンプレートを選択してください。", "OCR",
+            MessageBox.Show(this, "操作と対象の種類を選択してください。", "OCR",
                 MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
         var selectedText = RecognizedLinesList.SelectedItems
             .Cast<OcrTextLine>()
             .Select(line => line.Text);
-        DescriptionBox.Text = OcrDescriptionComposer.CreateCandidate(selectedText, template);
+        var candidate = OcrDescriptionComposer.CreateCandidate(
+            selectedText, action, targetType, InputValueBox.Text, ConfirmationTextBox.Text);
+        if (string.IsNullOrWhiteSpace(candidate))
+        {
+            MessageBox.Show(this,
+                action == OcrAction.Enter
+                    ? "認識結果を選択し、入力する値を入力してください。"
+                    : "候補に使う認識結果を選択してください。",
+                "操作説明", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        DescriptionBox.Text = candidate;
     }
 
     private void DescriptionBox_TextChanged(object sender, TextChangedEventArgs e)

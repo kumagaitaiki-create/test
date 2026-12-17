@@ -14,6 +14,21 @@ namespace ManualRecorder.Wpf.Tests;
 public sealed class ImageEditorHistoryTests
 {
     [Fact]
+    public void ArrowGeometry_UsesShorterArrowHead()
+    {
+        RunSta(() =>
+        {
+            var shortHead = ImageEditorService.CreateArrowGeometry(
+                new Point(0, 0), new Point(100, 0), 14);
+            var longHead = ImageEditorService.CreateArrowGeometry(
+                new Point(0, 0), new Point(100, 0), 18);
+
+            Assert.True(shortHead.Bounds.Height < longHead.Bounds.Height);
+            Assert.Equal(100, shortHead.Bounds.Right);
+        });
+    }
+
+    [Fact]
     public void UndoRedo_TracksAnnotationsInOperationOrder_AndClearsRedoOnNewEdit()
     {
         RunSta(() =>

@@ -405,7 +405,7 @@ public sealed class ImageEditorService
                 break;
             case AnnotationKind.Arrow:
                 context.DrawGeometry(null, new Pen(Brushes.Red, 4),
-                    CreateArrowGeometry(annotation.Start, annotation.End, 18));
+                    CreateArrowGeometry(annotation.Start, annotation.End, 14));
                 break;
             case AnnotationKind.Text:
                 var formatted = new FormattedText(

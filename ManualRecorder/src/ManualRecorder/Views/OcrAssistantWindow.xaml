@@ -1,12 +1,14 @@
 <Window x:Class="ManualRecorder.Views.OcrAssistantWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="OCRで操作説明を作成" Height="600" Width="760"
-        MinHeight="480" MinWidth="620" WindowStartupLocation="CenterOwner">
+        Title="操作説明を作成" Height="660" Width="800"
+        MinHeight="540" MinWidth="660" WindowStartupLocation="CenterOwner">
   <Grid Margin="12">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
@@ -16,24 +18,51 @@
              DisplayMemberPath="DisplayText"/>
     <Grid Grid.Row="2" Margin="0,10,0,4">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="100"/>
         <ColumnDefinition Width="*"/>
-        <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="100"/>
+        <ColumnDefinition Width="*"/>
       </Grid.ColumnDefinitions>
-      <TextBlock Text="候補テンプレート" VerticalAlignment="Center" Margin="0,0,8,0"/>
-      <ComboBox x:Name="TemplateList" Grid.Column="1" SelectedIndex="0">
-        <ComboBoxItem Content="選択した文字をクリック" Tag="Click"/>
-        <ComboBoxItem Content="選択した文字を入力" Tag="Enter"/>
-        <ComboBoxItem Content="選択した文字を選択" Tag="Select"/>
-        <ComboBoxItem Content="選択した文字を確認" Tag="Verify"/>
-        <ComboBoxItem Content="選択した文字をそのまま使用" Tag="PlainText"/>
+      <TextBlock Text="操作" VerticalAlignment="Center"/>
+      <ComboBox x:Name="ActionList" Grid.Column="1" SelectedIndex="0" Margin="0,0,10,0">
+        <ComboBoxItem Content="クリックする" Tag="Click"/>
+        <ComboBoxItem Content="文字を入力する" Tag="Enter"/>
+        <ComboBoxItem Content="選択する" Tag="Select"/>
+        <ComboBoxItem Content="表示を確認する" Tag="Verify"/>
       </ComboBox>
-      <Button Grid.Column="2" Content="候補を作成" Click="CreateCandidate_Click" Margin="8,0,0,0"/>
+      <TextBlock Grid.Column="2" Text="対象の種類" VerticalAlignment="Center"/>
+      <ComboBox x:Name="TargetTypeList" Grid.Column="3" SelectedIndex="0">
+        <ComboBoxItem Content="ボタン" Tag="Button"/>
+        <ComboBoxItem Content="入力欄" Tag="InputField"/>
+        <ComboBoxItem Content="チェックボックス" Tag="CheckBox"/>
+        <ComboBoxItem Content="タブ" Tag="Tab"/>
+        <ComboBoxItem Content="メニュー項目" Tag="MenuItem"/>
+        <ComboBoxItem Content="その他" Tag="Other"/>
+      </ComboBox>
     </Grid>
-    <TextBox x:Name="DescriptionBox" Grid.Row="3" Height="100" Margin="0,6,0,10"
+    <Grid Grid.Row="3" Margin="0,4,0,8">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="100"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <TextBlock Text="入力する値" VerticalAlignment="Center"/>
+      <TextBox x:Name="InputValueBox" Grid.Column="1" Margin="0,0,0,6"/>
+      <TextBlock Grid.Row="1" Text="操作後の表示" VerticalAlignment="Center"/>
+      <TextBox x:Name="ConfirmationTextBox" Grid.Row="1" Grid.Column="1"/>
+    </Grid>
+    <StackPanel Grid.Row="4" Orientation="Horizontal" VerticalAlignment="Center">
+      <TextBlock Text="認識結果から対象文字を選択し、操作内容を指定してください。操作後の表示は任意です。"
+                 TextWrapping="Wrap" MaxWidth="580" Margin="0,4"/>
+      <Button Content="候補を作成" Click="CreateCandidate_Click" Margin="8,4,0,4"/>
+    </StackPanel>
+    <TextBox x:Name="DescriptionBox" Grid.Row="5" Height="100" Margin="0,6,0,10"
              AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
              TextChanged="DescriptionBox_TextChanged"/>
-    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">
+    <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right">
       <Button Content="キャンセル" IsCancel="True"/>
       <Button x:Name="ApplyButton" Content="説明に反映" IsDefault="True"
               Click="ApplyButton_Click" IsEnabled="False"/>

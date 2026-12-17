@@ -226,7 +226,7 @@ public sealed partial class PreviewWindow : Window
     private Geometry BuildCanvasArrow(Point start, Point end)
     {
         return ImageEditorService.CreateArrowGeometry(
-            ToCanvasPoint(start), ToCanvasPoint(end), 18 / Math.Max(0.01, _displayScale));
+            ToCanvasPoint(start), ToCanvasPoint(end), 14 * _displayScale);
     }
 
     private bool IsObjectSelectionMode => SelectedEditMode is "選択" or "文字" or "矢印";
