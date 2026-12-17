@@ -32,7 +32,6 @@ public sealed partial class WindowPickerWindow : Window
             return;
         }
         SelectedWindow = _windows[WindowList.SelectedIndex];
-        Hide();
         DialogResult = true;
     }
 }
