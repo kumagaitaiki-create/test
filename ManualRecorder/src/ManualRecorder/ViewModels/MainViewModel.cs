@@ -158,14 +158,39 @@ public sealed class MainViewModel : ObservableObject
         {
             throw new InvalidOperationException("先にプロジェクトを保存してください。");
         }
-        var imageDirectory = Path.Combine(Project.ProjectDirectory, "images");
-        Directory.CreateDirectory(imageDirectory);
+        if (string.IsNullOrWhiteSpace(step.ImageFile))
+        {
+            throw new InvalidOperationException("画像のない手順には画像を上書きできません。");
+        }
         var fullPath = ProjectStorageService.ResolveProjectImage(Project.ProjectDirectory, step.ImageFile);
+        var imageDirectory = Path.GetDirectoryName(fullPath)
+            ?? throw new InvalidOperationException("画像の保存先フォルダーを取得できません。");
         var temp = fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
+            Directory.CreateDirectory(imageDirectory);
             File.WriteAllBytes(temp, png);
             File.Move(temp, fullPath, true);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            if (File.Exists(temp))
+            {
+                File.Delete(temp);
+            }
+            throw new UnauthorizedAccessException(
+                $"画像を保存できません。保存先フォルダーへの書き込み権限と、ファイルが読み取り専用でないことを確認してください。\n{fullPath}",
+                ex);
+        }
+        catch (IOException ex)
+        {
+            if (File.Exists(temp))
+            {
+                File.Delete(temp);
+            }
+            throw new IOException(
+                $"画像を置き換えられません。ファイルが他のアプリで使用中でないか、保存先に空き容量があるか確認してください。\n{fullPath}",
+                ex);
         }
         catch
         {
@@ -362,7 +387,7 @@ public sealed class MainViewModel : ObservableObject
         try
         {
             var path = ProjectStorageService.ResolveProjectImage(Project.ProjectDirectory, SelectedStep.ImageFile);
-            SelectedPreview = new BitmapImage(new Uri(path));
+            SelectedPreview = BitmapImageFileLoader.LoadFromFile(path);
         }
         catch
         {

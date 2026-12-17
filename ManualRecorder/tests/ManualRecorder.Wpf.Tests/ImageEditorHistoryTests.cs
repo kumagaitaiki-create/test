@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Windows;
@@ -50,6 +51,32 @@ public sealed class ImageEditorHistoryTests
             Assert.Equal(255, GetPixel(editor.Image, 5, 5).R);
             Assert.True(editor.Redo());
             Assert.Equal(0, GetPixel(editor.Image, 5, 5).R);
+        });
+    }
+
+    [Fact]
+    public void BitmapImageFileLoader_LoadFromFileReleasesImageForReplacement()
+    {
+        RunSta(() =>
+        {
+            var directory = Path.Combine(Path.GetTempPath(), "manual-recorder-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            var imagePath = Path.Combine(directory, "step.png");
+            var replacementPath = Path.Combine(directory, "replacement.png");
+            try
+            {
+                SavePng(imagePath, CreateImage());
+                SavePng(replacementPath, CreateImage());
+                var loaded = BitmapImageFileLoader.LoadFromFile(imagePath);
+
+                Assert.True(loaded.IsFrozen);
+                File.Move(replacementPath, imagePath, true);
+                GC.KeepAlive(loaded);
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
         });
     }
 
@@ -171,6 +198,14 @@ public sealed class ImageEditorHistoryTests
         var pixels = new byte[4];
         image.CopyPixels(new Int32Rect(x, y, 1, 1), pixels, 4, 0);
         return Color.FromArgb(pixels[3], pixels[2], pixels[1], pixels[0]);
+    }
+
+    private static void SavePng(string path, BitmapSource image)
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        using var stream = File.Create(path);
+        encoder.Save(stream);
     }
 
     private static void RunSta(Action action)

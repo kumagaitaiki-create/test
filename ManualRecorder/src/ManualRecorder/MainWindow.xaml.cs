@@ -296,7 +296,7 @@ public sealed partial class MainWindow : Window
         {
             var path = ProjectStorageService.ResolveProjectImage(
                 _viewModel.Project.ProjectDirectory, _viewModel.SelectedStep.ImageFile);
-            var source = new BitmapImage(new Uri(path));
+            var source = BitmapImageFileLoader.LoadFromFile(path);
             var preview = new PreviewWindow(source, _viewModel.Settings.SensitiveConfirmationEnabled, true);
             preview.SetExistingText(_viewModel.SelectedStep.Description,
                 _viewModel.SelectedStep.Note, _viewModel.SelectedStep.Caution);
