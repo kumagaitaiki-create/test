@@ -21,6 +21,7 @@
       <Button Content="保存" Command="{Binding SaveCommand}"/>
       <Button Content="名前を付けて保存" Command="{Binding SaveAsCommand}"/>
       <Button Content="撮影して手順追加" Click="CaptureButton_Click"/>
+      <Button Content="テキストのみ手順追加" Click="AddTextOnlyStepButton_Click"/>
       <Button Content="設定" Click="SettingsButton_Click"/>
       <Button Content="保存先を開く" Command="{Binding OpenDestinationCommand}"/>
     </StackPanel>
@@ -87,7 +88,23 @@
         </Grid.RowDefinitions>
         <TextBlock Text="選択中の画面プレビュー" FontSize="15" FontWeight="Bold" Margin="0,0,0,6"/>
         <Border Grid.Row="1" Background="#E7EDF3">
-          <Image Source="{Binding SelectedPreview}" Stretch="Uniform"/>
+          <Grid>
+            <TextBlock Text="この手順に画像はありません"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="#64748B" IsHitTestVisible="False">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                  <Setter Property="Visibility" Value="Collapsed"/>
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding SelectedStep.ImageFile}" Value="">
+                      <Setter Property="Visibility" Value="Visible"/>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+            <Image Source="{Binding SelectedPreview}" Stretch="Uniform"/>
+          </Grid>
         </Border>
         <StackPanel Grid.Row="2" Margin="0,8,0,0">
           <TextBlock Text="{Binding SelectedStep.Description}" FontWeight="Bold" TextWrapping="Wrap"/>

@@ -216,6 +216,22 @@ public sealed class ImageEditorService
         item.FontSize = Math.Clamp(fontSize, MinimumFontSize, 512);
     }
 
+    public void ResizeTextWidthFromEdge(Guid id, EditableAnnotation original, bool leftEdge, double deltaX)
+    {
+        if (original.Kind != AnnotationKind.Text)
+        {
+            throw new InvalidOperationException("文字注釈ではありません。");
+        }
+        var maximumWidth = leftEdge
+            ? Math.Clamp(original.X + original.Width, 1, Image.PixelWidth)
+            : Math.Max(1, Image.PixelWidth - original.X);
+        var minimumWidth = Math.Min(20, maximumWidth);
+        var width = Math.Clamp(original.Width + (leftEdge ? -deltaX : deltaX),
+            minimumWidth, maximumWidth);
+        var x = leftEdge ? original.X + original.Width - width : original.X;
+        ResizeText(id, new Rect(x, original.Y, width, original.Height), original.FontSize);
+    }
+
     public void ResizeRectangle(Guid id, Rect bounds)
     {
         var item = GetAnnotation(id);

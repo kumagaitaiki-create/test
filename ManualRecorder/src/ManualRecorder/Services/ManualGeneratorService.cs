@@ -42,12 +42,16 @@ public sealed class ManualGeneratorService
                 foreach (var step in project.Steps)
                 {
                     body.Append(CreateHeading($"手順{step.Number}：{step.Description}", 2));
-                    var imagePath = ProjectStorageService.ResolveProjectImage(project.ProjectDirectory, step.ImageFile);
-                    if (!File.Exists(imagePath))
+                    if (!string.IsNullOrWhiteSpace(step.ImageFile))
                     {
-                        throw new InvalidDataException($"手順{step.Number}の画像が見つかりません。");
+                        var imagePath = ProjectStorageService.ResolveProjectImage(
+                            project.ProjectDirectory, step.ImageFile);
+                        if (!File.Exists(imagePath))
+                        {
+                            throw new InvalidDataException($"手順{step.Number}の画像が見つかりません。");
+                        }
+                        body.Append(CreateImageParagraph(main, imagePath));
                     }
-                    body.Append(CreateImageParagraph(main, imagePath));
                     if (!string.IsNullOrWhiteSpace(step.Note))
                     {
                         body.Append(CreateParagraph("補足説明：" + step.Note));

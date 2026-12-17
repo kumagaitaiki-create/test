@@ -60,6 +60,38 @@ public sealed class CoreTests
     }
 
     [Fact]
+    public void Project_SaveAndLoadSupportsTextOnlySteps()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "manual-recorder-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var project = new ManualProject
+            {
+                Title = "写真なしの手順",
+                ProjectDirectory = directory,
+                SaveDestination = Path.Combine(directory, "text-only.json")
+            };
+            project.Steps.Add(new ManualStep
+            {
+                Description = "確認して次へ進む",
+                Note = "画像はありません"
+            });
+
+            var storage = new ProjectStorageService();
+            storage.Save(project, project.SaveDestination);
+            var loaded = storage.Load(project.SaveDestination);
+
+            Assert.Equal("確認して次へ進む", loaded.Steps[0].Description);
+            Assert.Equal("", loaded.Steps[0].ImageFile);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [Fact]
     public void Project_SaveRejectsEmptyTitle()
     {
         var project = new ManualProject();

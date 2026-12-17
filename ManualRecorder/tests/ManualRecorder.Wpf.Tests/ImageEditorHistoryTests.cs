@@ -97,6 +97,38 @@ public sealed class ImageEditorHistoryTests
     }
 
     [Fact]
+    public void TextWidthEdgeResizeKeepsOppositeEdgeAndFontSize_AndStaysWithinImage()
+    {
+        RunSta(() =>
+        {
+            var editor = new ImageEditorService(CreateImage());
+            var text = editor.AddText(new Point(20, 20), "resize me");
+            var original = text.Copy();
+
+            editor.ResizeTextWidthFromEdge(text.Id, original, true, 10);
+            var resizedFromLeft = editor.FindAnnotationForTest(text.Id);
+            Assert.Equal(original.X + 10, resizedFromLeft.X);
+            Assert.Equal(original.X + original.Width, resizedFromLeft.X + resizedFromLeft.Width);
+            Assert.Equal(original.FontSize, resizedFromLeft.FontSize);
+
+            original = resizedFromLeft.Copy();
+            editor.ResizeTextWidthFromEdge(text.Id, original, false, 15);
+            var resizedFromRight = editor.FindAnnotationForTest(text.Id);
+            Assert.Equal(original.X, resizedFromRight.X);
+            Assert.Equal(original.Width + 15, resizedFromRight.Width);
+            Assert.Equal(original.FontSize, resizedFromRight.FontSize);
+
+            editor.ResizeTextWidthFromEdge(text.Id, resizedFromRight.Copy(), false, 1000);
+            var clampedFromRight = editor.FindAnnotationForTest(text.Id);
+            Assert.Equal(100, clampedFromRight.X + clampedFromRight.Width);
+            editor.ResizeTextWidthFromEdge(text.Id, clampedFromRight.Copy(), true, 1000);
+            var clampedFromLeft = editor.FindAnnotationForTest(text.Id);
+            Assert.Equal(20, clampedFromLeft.Width);
+            Assert.Equal(100, clampedFromLeft.X + clampedFromLeft.Width);
+        });
+    }
+
+    [Fact]
     public void HistoryKeepsAtLeastFiftyRecentOperations()
     {
         RunSta(() =>

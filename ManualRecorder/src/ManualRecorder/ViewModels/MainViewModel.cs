@@ -122,10 +122,33 @@ public sealed class MainViewModel : ObservableObject
             Caution = caution,
             ImageFile = Path.Combine("images", fileName).Replace('\\', '/')
         };
+        AddStep(step, "承認された画像を手順に登録しました。");
+    }
+
+    public void RegisterTextOnlyStep(string description, string note, string caution)
+    {
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            throw new ArgumentException("操作説明を入力してください。");
+        }
+        if (string.IsNullOrWhiteSpace(Project.ProjectDirectory) && !EnsureProjectDirectory(true))
+        {
+            throw new OperationCanceledException("プロジェクトの保存先がキャンセルされました。");
+        }
+        AddStep(new ManualStep
+        {
+            Description = description,
+            Note = note,
+            Caution = caution
+        }, "テキストのみの手順を登録しました。");
+    }
+
+    private void AddStep(ManualStep step, string status)
+    {
         Project.Steps.Add(step);
         Project.Renumber();
         SelectedStep = step;
-        Status = "承認された画像を手順に登録しました。";
+        Status = status;
         ProjectChanged?.Invoke();
     }
 
@@ -330,7 +353,8 @@ public sealed class MainViewModel : ObservableObject
 
     private void LoadPreview()
     {
-        if (SelectedStep == null || string.IsNullOrWhiteSpace(Project.ProjectDirectory))
+        if (SelectedStep == null || string.IsNullOrWhiteSpace(Project.ProjectDirectory) ||
+            string.IsNullOrWhiteSpace(SelectedStep.ImageFile))
         {
             SelectedPreview = null;
             return;
@@ -358,17 +382,20 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
         var index = Project.Steps.IndexOf(SelectedStep);
-        try
+        if (!string.IsNullOrWhiteSpace(SelectedStep.ImageFile))
         {
-            var path = ProjectStorageService.ResolveProjectImage(Project.ProjectDirectory, SelectedStep.ImageFile);
-            if (File.Exists(path))
+            try
             {
-                File.Delete(path);
+                var path = ProjectStorageService.ResolveProjectImage(Project.ProjectDirectory, SelectedStep.ImageFile);
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
             }
-        }
-        catch
-        {
-            // Keep deletion confirmation independent from an already missing image.
+            catch
+            {
+                // Keep deletion confirmation independent from an already missing image.
+            }
         }
         Project.Steps.RemoveAt(index);
         Project.Renumber();

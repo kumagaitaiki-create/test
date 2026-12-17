@@ -94,6 +94,27 @@ public sealed partial class MainWindow : Window
         await CaptureAsync(false);
     }
 
+    private void AddTextOnlyStepButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new TextOnlyStepWindow { Owner = this };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+        try
+        {
+            _viewModel.RegisterTextOnlyStep(dialog.StepDescription, dialog.StepNote, dialog.StepCaution);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "手順登録", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private async void CaptureFromHotKey()
     {
         await CaptureAsync(true);
@@ -231,6 +252,24 @@ public sealed partial class MainWindow : Window
             MessageBox.Show("編集する手順を選択してください。");
             return;
         }
+        if (string.IsNullOrWhiteSpace(_viewModel.SelectedStep.ImageFile))
+        {
+            var textOnlyDialog = new TextOnlyStepWindow(
+                _viewModel.SelectedStep.Description,
+                _viewModel.SelectedStep.Note,
+                _viewModel.SelectedStep.Caution,
+                isEditing: true)
+            {
+                Owner = this
+            };
+            if (textOnlyDialog.ShowDialog() == true)
+            {
+                _viewModel.SelectedStep.Description = textOnlyDialog.StepDescription;
+                _viewModel.SelectedStep.Note = textOnlyDialog.StepNote;
+                _viewModel.SelectedStep.Caution = textOnlyDialog.StepCaution;
+            }
+            return;
+        }
         var dialog = new TextInputWindow();
         dialog.Owner = this;
         if (dialog.ShowDialog() != true)
@@ -245,6 +284,12 @@ public sealed partial class MainWindow : Window
         if (_viewModel.SelectedStep == null)
         {
             MessageBox.Show("編集する手順を選択してください。");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(_viewModel.SelectedStep.ImageFile))
+        {
+            MessageBox.Show(this, "この手順には画像がありません。画像付き手順として追加するには撮影してください。",
+                "画像の再編集", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         try

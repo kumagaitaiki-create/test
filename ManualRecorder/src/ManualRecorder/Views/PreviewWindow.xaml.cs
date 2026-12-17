@@ -20,9 +20,11 @@ public sealed partial class PreviewWindow : Window
         TopLeft,
         TopCenter,
         TopRight,
+        RightCenter,
         BottomLeft,
         BottomCenter,
         BottomRight,
+        LeftCenter,
         ArrowStart,
         ArrowEnd
     }
@@ -515,6 +517,8 @@ public sealed partial class PreviewWindow : Window
             {
                 AddResizeHandle(annotation.Id, HandlePosition.TopCenter);
                 AddResizeHandle(annotation.Id, HandlePosition.BottomCenter);
+                AddResizeHandle(annotation.Id, HandlePosition.LeftCenter);
+                AddResizeHandle(annotation.Id, HandlePosition.RightCenter);
             }
         }
         else if (annotation.Kind == AnnotationKind.Arrow)
@@ -539,6 +543,7 @@ public sealed partial class PreviewWindow : Window
                 HandlePosition.TopLeft or HandlePosition.BottomRight => Cursors.SizeNWSE,
                 HandlePosition.TopRight or HandlePosition.BottomLeft => Cursors.SizeNESW,
                 HandlePosition.TopCenter or HandlePosition.BottomCenter => Cursors.SizeNS,
+                HandlePosition.LeftCenter or HandlePosition.RightCenter => Cursors.SizeWE,
                 _ => Cursors.SizeAll
             },
             Tag = new HandleTag(id, position),
@@ -582,8 +587,10 @@ public sealed partial class PreviewWindow : Window
                     HandlePosition.TopLeft => ToCanvasPoint(new Point(annotation.X, annotation.Y)),
                     HandlePosition.TopCenter => ToCanvasPoint(new Point(annotation.X + annotation.Width / 2, annotation.Y)),
                     HandlePosition.TopRight => ToCanvasPoint(new Point(annotation.X + annotation.Width, annotation.Y)),
+                    HandlePosition.RightCenter => ToCanvasPoint(new Point(annotation.X + annotation.Width, annotation.Y + annotation.Height / 2)),
                     HandlePosition.BottomLeft => ToCanvasPoint(new Point(annotation.X, annotation.Y + annotation.Height)),
                     HandlePosition.BottomCenter => ToCanvasPoint(new Point(annotation.X + annotation.Width / 2, annotation.Y + annotation.Height)),
+                    HandlePosition.LeftCenter => ToCanvasPoint(new Point(annotation.X, annotation.Y + annotation.Height / 2)),
                     _ => ToCanvasPoint(new Point(annotation.X + annotation.Width, annotation.Y + annotation.Height))
                 };
             }
@@ -630,6 +637,11 @@ public sealed partial class PreviewWindow : Window
             {
                 ResizeTextHeightFromEdge(_resizeOriginal, _resizeHandle, dy);
             }
+            else if (_resizeHandle is HandlePosition.LeftCenter or HandlePosition.RightCenter)
+            {
+                _editor.ResizeTextWidthFromEdge(tag.AnnotationId, _resizeOriginal,
+                    _resizeHandle == HandlePosition.LeftCenter, dx);
+            }
             else
             {
                 ResizeTextFromCorner(_resizeOriginal, _resizeHandle, dx, dy);
@@ -653,6 +665,8 @@ public sealed partial class PreviewWindow : Window
             {
                 AnnotationKind.Text when _resizeHandle is HandlePosition.TopCenter or HandlePosition.BottomCenter =>
                     "文字ボックスの高さを変更",
+                AnnotationKind.Text when _resizeHandle is HandlePosition.LeftCenter or HandlePosition.RightCenter =>
+                    "文字ボックスの幅を変更",
                 AnnotationKind.Text => "文字サイズを変更",
                 _ => "図形サイズを変更"
             };

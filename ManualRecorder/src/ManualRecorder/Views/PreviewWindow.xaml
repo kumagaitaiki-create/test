@@ -43,7 +43,7 @@
       </Button>
       <Button x:Name="DeleteAnnotationButton" Content="選択した図形を削除"
               Click="DeleteAnnotationButton_Click" IsEnabled="False"/>
-      <TextBlock Text="文字は選択枠の四隅をドラッグして拡大・縮小。矢印は始点からドラッグで描画"
+      <TextBlock Text="文字は四隅で拡大・縮小、上下中央で高さ、左右中央で幅を変更。矢印は始点からドラッグで描画"
                  VerticalAlignment="Center" Margin="8"/>
     </StackPanel>
     <Border Grid.Row="1" Background="#E7EDF3">

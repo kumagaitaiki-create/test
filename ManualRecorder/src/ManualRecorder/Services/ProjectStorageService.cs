@@ -106,6 +106,10 @@ public sealed class ProjectStorageService
         }
         foreach (var step in project.Steps)
         {
+            if (string.IsNullOrWhiteSpace(step.ImageFile))
+            {
+                continue;
+            }
             var imagePath = ResolveProjectImage(project.ProjectDirectory, step.ImageFile);
             if (File.Exists(imagePath))
             {
