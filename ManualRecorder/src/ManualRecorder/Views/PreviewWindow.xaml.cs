@@ -18,8 +18,10 @@ public sealed partial class PreviewWindow : Window
     private enum HandlePosition
     {
         TopLeft,
+        TopCenter,
         TopRight,
         BottomLeft,
+        BottomCenter,
         BottomRight,
         ArrowStart,
         ArrowEnd
@@ -509,6 +511,11 @@ public sealed partial class PreviewWindow : Window
             AddResizeHandle(annotation.Id, HandlePosition.TopRight);
             AddResizeHandle(annotation.Id, HandlePosition.BottomLeft);
             AddResizeHandle(annotation.Id, HandlePosition.BottomRight);
+            if (annotation.Kind == AnnotationKind.Text)
+            {
+                AddResizeHandle(annotation.Id, HandlePosition.TopCenter);
+                AddResizeHandle(annotation.Id, HandlePosition.BottomCenter);
+            }
         }
         else if (annotation.Kind == AnnotationKind.Arrow)
         {
@@ -531,6 +538,7 @@ public sealed partial class PreviewWindow : Window
             {
                 HandlePosition.TopLeft or HandlePosition.BottomRight => Cursors.SizeNWSE,
                 HandlePosition.TopRight or HandlePosition.BottomLeft => Cursors.SizeNESW,
+                HandlePosition.TopCenter or HandlePosition.BottomCenter => Cursors.SizeNS,
                 _ => Cursors.SizeAll
             },
             Tag = new HandleTag(id, position),
@@ -572,8 +580,10 @@ public sealed partial class PreviewWindow : Window
                 point = tag.Position switch
                 {
                     HandlePosition.TopLeft => ToCanvasPoint(new Point(annotation.X, annotation.Y)),
+                    HandlePosition.TopCenter => ToCanvasPoint(new Point(annotation.X + annotation.Width / 2, annotation.Y)),
                     HandlePosition.TopRight => ToCanvasPoint(new Point(annotation.X + annotation.Width, annotation.Y)),
                     HandlePosition.BottomLeft => ToCanvasPoint(new Point(annotation.X, annotation.Y + annotation.Height)),
+                    HandlePosition.BottomCenter => ToCanvasPoint(new Point(annotation.X + annotation.Width / 2, annotation.Y + annotation.Height)),
                     _ => ToCanvasPoint(new Point(annotation.X + annotation.Width, annotation.Y + annotation.Height))
                 };
             }
@@ -616,7 +626,14 @@ public sealed partial class PreviewWindow : Window
         }
         else if (_resizeOriginal.Kind == AnnotationKind.Text)
         {
-            ResizeTextFromCorner(_resizeOriginal, _resizeHandle, dx, dy);
+            if (_resizeHandle is HandlePosition.TopCenter or HandlePosition.BottomCenter)
+            {
+                ResizeTextHeightFromEdge(_resizeOriginal, _resizeHandle, dy);
+            }
+            else
+            {
+                ResizeTextFromCorner(_resizeOriginal, _resizeHandle, dx, dy);
+            }
         }
         else
         {
@@ -631,9 +648,15 @@ public sealed partial class PreviewWindow : Window
         if (_resizingAnnotationId != null && _resizeSnapshot != null &&
             (_resizeDelta.Length > 0.5))
         {
-            _editor.CommitChange(_resizeSnapshot, FindAnnotation(_resizingAnnotationId.Value).Kind == AnnotationKind.Text
-                ? "文字サイズを変更"
-                : "図形サイズを変更");
+            var resized = FindAnnotation(_resizingAnnotationId.Value);
+            var description = resized.Kind switch
+            {
+                AnnotationKind.Text when _resizeHandle is HandlePosition.TopCenter or HandlePosition.BottomCenter =>
+                    "文字ボックスの高さを変更",
+                AnnotationKind.Text => "文字サイズを変更",
+                _ => "図形サイズを変更"
+            };
+            _editor.CommitChange(_resizeSnapshot, description);
         }
         _resizingAnnotationId = null;
         _resizeSnapshot = null;
@@ -661,6 +684,18 @@ public sealed partial class PreviewWindow : Window
             ? original.Y + original.Height - height
             : original.Y;
         _editor.ResizeText(original.Id, new Rect(x, y, width, height), original.FontSize * factor);
+    }
+
+    private void ResizeTextHeightFromEdge(EditableAnnotation original, HandlePosition handle, double dy)
+    {
+        var topEdge = handle == HandlePosition.TopCenter;
+        var maxHeight = topEdge
+            ? original.Y + original.Height
+            : _editor.Image.PixelHeight - original.Y;
+        var minHeight = Math.Min(16, maxHeight);
+        var height = Math.Clamp(original.Height + (topEdge ? -dy : dy), minHeight, maxHeight);
+        var y = topEdge ? original.Y + original.Height - height : original.Y;
+        _editor.ResizeText(original.Id, new Rect(original.X, y, original.Width, height), original.FontSize);
     }
 
     private void ResizeRectangleFromCorner(EditableAnnotation original, HandlePosition handle, double dx, double dy)

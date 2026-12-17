@@ -6,7 +6,7 @@ namespace ManualRecorder.Views;
 
 public sealed partial class WindowPickerWindow : Window
 {
-    public nint SelectedHandle { get; private set; }
+    public WindowCandidate? SelectedWindow { get; private set; }
     private readonly IReadOnlyList<WindowCandidate> _windows;
 
     public WindowPickerWindow(IReadOnlyList<WindowCandidate> windows)
@@ -31,7 +31,8 @@ public sealed partial class WindowPickerWindow : Window
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        SelectedHandle = _windows[WindowList.SelectedIndex].Handle;
+        SelectedWindow = _windows[WindowList.SelectedIndex];
+        Hide();
         DialogResult = true;
     }
 }

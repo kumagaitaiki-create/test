@@ -1,8 +1,10 @@
 using System;
 using System.ComponentModel;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using ManualRecorder.Models;
 using ManualRecorder.Services;
 using ManualRecorder.ViewModels;
@@ -16,6 +18,7 @@ public sealed partial class MainWindow : Window
     private readonly ScreenshotService _screenshot = new();
     private HwndSource? _source;
     private const int HotKeyId = 7301;
+    private bool _captureInProgress;
 
     public MainWindow()
     {
@@ -86,18 +89,23 @@ public sealed partial class MainWindow : Window
         _source?.RemoveHook(HwndHook);
     }
 
-    private void CaptureButton_Click(object sender, RoutedEventArgs e)
+    private async void CaptureButton_Click(object sender, RoutedEventArgs e)
     {
-        Capture(false);
+        await CaptureAsync(false);
     }
 
-    private void CaptureFromHotKey()
+    private async void CaptureFromHotKey()
     {
-        Capture(true);
+        await CaptureAsync(true);
     }
 
-    private void Capture(bool fromHotKey)
+    private async Task CaptureAsync(bool fromHotKey)
     {
+        if (_captureInProgress)
+        {
+            return;
+        }
+        _captureInProgress = true;
         try
         {
             BitmapSource image;
@@ -114,7 +122,8 @@ public sealed partial class MainWindow : Window
                 {
                     return;
                 }
-                image = _screenshot.CaptureFullScreen();
+                await WaitForDesktopCompositionAsync();
+                image = await Task.Run(_screenshot.CaptureFullScreen);
             }
             else if (_viewModel.Settings.CaptureMode == CaptureMode.Region)
             {
@@ -123,36 +132,47 @@ public sealed partial class MainWindow : Window
                 {
                     return;
                 }
-                image = _screenshot.CaptureRegion(region.Value.X, region.Value.Y,
-                    region.Value.Width, region.Value.Height);
+                await WaitForDesktopCompositionAsync();
+                image = await Task.Run(() => _screenshot.CaptureRegion(region.Value.X, region.Value.Y,
+                    region.Value.Width, region.Value.Height));
+            }
+            else if (fromHotKey)
+            {
+                var handle = _screenshot.GetForegroundWindowHandle();
+                image = await Task.Run(() => _screenshot.CaptureActiveWindow(handle));
             }
             else
             {
-                nint handle = 0;
-                if (fromHotKey)
+                var picker = new WindowPickerWindow(_screenshot.GetWindowCandidates())
                 {
-                    handle = _screenshot.GetForegroundWindowHandle();
-                }
-                else
+                    Owner = this
+                };
+                if (picker.ShowDialog() != true || picker.SelectedWindow == null)
                 {
-                    var picker = new WindowPickerWindow(_screenshot.GetWindowCandidates());
-                    picker.Owner = this;
-                    if (picker.ShowDialog() != true)
-                    {
-                        return;
-                    }
-                    handle = picker.SelectedHandle;
-                    _screenshot.ActivateWindow(handle);
-                    Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                    return;
                 }
-                image = _screenshot.CaptureActiveWindow(handle);
+                var target = picker.SelectedWindow;
+                await WaitForDesktopCompositionAsync();
+                image = await Task.Run(() =>
+                    _screenshot.CaptureWindow(target.Handle, target.ProcessId));
             }
             ShowPreview(image);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "撮影できません", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, ex.Message, "撮影できません",
+                MessageBoxButton.OK, MessageBoxImage.Error);
         }
+        finally
+        {
+            _captureInProgress = false;
+        }
+    }
+
+    private async Task WaitForDesktopCompositionAsync()
+    {
+        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
+        await Task.Run(_screenshot.WaitForDesktopComposition);
     }
 
     private Int32Rect? ShowRegionPicker()

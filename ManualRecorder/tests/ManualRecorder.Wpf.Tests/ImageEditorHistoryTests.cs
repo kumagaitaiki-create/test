@@ -68,8 +68,23 @@ public sealed class ImageEditorHistoryTests
             Assert.True(editor.FindAnnotationForTest(text.Id).FontSize > originalFont);
             Assert.True(editor.Undo());
             Assert.Equal(originalFont, editor.FindAnnotationForTest(text.Id).FontSize);
-            editor.ResizeText(text.Id, new Rect(text.X, text.Y, text.Width, text.Height), 1);
+            editor.ResizeText(text.Id, new Rect(text.X, text.Y, 1, 1), 1);
+            Assert.Equal(20, editor.FindAnnotationForTest(text.Id).Width);
+            Assert.Equal(16, editor.FindAnnotationForTest(text.Id).Height);
             Assert.Equal(14, editor.FindAnnotationForTest(text.Id).FontSize);
+            var resizedText = editor.FindAnnotationForTest(text.Id);
+            var originalWidth = resizedText.Width;
+            var originalHeight = resizedText.Height;
+            var beforeHeightResize = editor.CaptureSnapshot();
+            editor.ResizeText(text.Id,
+                new Rect(resizedText.X, resizedText.Y, originalWidth, originalHeight + 12),
+                resizedText.FontSize);
+            editor.CommitChange(beforeHeightResize, "文字ボックスの高さを変更");
+            Assert.Equal(originalWidth, editor.FindAnnotationForTest(text.Id).Width);
+            Assert.Equal(originalHeight + 12, editor.FindAnnotationForTest(text.Id).Height);
+            Assert.Equal(14, editor.FindAnnotationForTest(text.Id).FontSize);
+            Assert.True(editor.Undo());
+            Assert.Equal(originalHeight, editor.FindAnnotationForTest(text.Id).Height);
 
             var arrow = editor.AddArrow(new Point(10, 10), new Point(30, 30));
             var beforeArrow = editor.CaptureSnapshot();

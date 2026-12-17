@@ -14,6 +14,15 @@
 - 画像編集改善: コアテスト6件成功。WPFテストはLinuxに`Microsoft.WindowsDesktop.App 8.0`がないため実行不可（ビルドは成功）。`build.ps1`でWindows上のWPFテストを実行するよう設定。
 - WPFの実際のマウス操作、画面表示、DPI挙動、Word出力との連携はこのLinux環境では未確認。Windowsでの手動確認が必要。
 
+## 2026-12-17 テキストハンドル・ウィンドウ撮影修正
+
+- 原因調査: ウィンドウ選択画面を閉じた直後、`DispatcherPriority.ApplicationIdle`だけを待ち、選択HWNDの座標を`CopyFromScreen`で取得していました。デスクトップ合成が残っている場合や別ウィンドウが重なった場合、その画面内容が撮影範囲に含まれる方式でした。
+- 修正: 選択画面を明示的に非表示にし、WPFのRender優先度処理と`DwmFlush`を待機。選択時に保持したHWNDとPIDを使って`PrintWindow(PW_RENDERFULLCONTENT)`でウィンドウ単体を取得します。最小化・終了済み・保護対象・取得失敗ではエラーとして中止し、画面領域や全画面へのフォールバックはしません。キャプチャ処理はバックグラウンドタスクで実行します。
+- Releaseビルド: 成功（警告0、エラー0）。
+- コアテスト: 6件成功。
+- WPF画像編集テスト: ビルド済み。LinuxにはWindowsDesktopランタイムがないため未実行。
+- 未実施: Windows GUIでの6ハンドル表示・ドラッグ・Undo/Redo・Word出力確認、同一ウィンドウ20回連続撮影、複数ウィンドウの重なり、対象終了・最小化・保護ウィンドウ、範囲指定および全画面撮影の実機確認。`PrintWindow`を使う対象アプリの互換性と実際の撮影品質もWindows上で確認が必要です。
+
 現在の環境ではWindows上で動作するWPFアプリを直接起動できず、Inno Setupがないため`ManualRecorder_Setup.exe`は未生成です。Windows固有のスクリーンショット、ショートカット、インストール、アンインストールは未実施です。
 
 ## 手動テスト（Windowsで実施）

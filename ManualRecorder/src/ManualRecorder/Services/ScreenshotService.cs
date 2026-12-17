@@ -5,13 +5,14 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace ManualRecorder.Services;
 
-public sealed record WindowCandidate(nint Handle, string Title);
+public sealed record WindowCandidate(nint Handle, string Title, uint ProcessId);
 
 public sealed class ScreenshotService
 {
@@ -19,15 +20,19 @@ public sealed class ScreenshotService
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hWnd, out RECT rect);
     [DllImport("user32.dll")] private static extern bool IsWindow(nint hWnd);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint hWnd);
-    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hWnd);
+    [DllImport("user32.dll")] private static extern bool IsIconic(nint hWnd);
+    [DllImport("user32.dll")] private static extern bool PrintWindow(nint hWnd, nint hdcBlt, uint flags);
+    [DllImport("user32.dll")] private static extern bool GetWindowDisplayAffinity(nint hWnd, out uint affinity);
     [DllImport("user32.dll")] private static extern nint GetWindowThreadProcessId(nint hWnd, out uint processId);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc proc, nint lParam);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(nint hWnd, System.Text.StringBuilder text, int count);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(nint hWnd, StringBuilder text, int count);
     [DllImport("user32.dll")] private static extern int GetWindowTextLength(nint hWnd);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint hWnd, int attribute, out RECT rect, int size);
+    [DllImport("dwmapi.dll")] private static extern int DwmFlush();
     [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
 
     private delegate bool EnumWindowsProc(nint hWnd, nint lParam);
+    private const uint PrintWindowRenderFullContent = 2;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct RECT
@@ -64,7 +69,7 @@ public sealed class ScreenshotService
             GetWindowText(hWnd, text, text.Capacity);
             if (text.Length > 0)
             {
-                result.Add(new WindowCandidate(hWnd, text.ToString()));
+                result.Add(new WindowCandidate(hWnd, text.ToString(), processId));
             }
             return true;
         }, 0);
@@ -73,46 +78,93 @@ public sealed class ScreenshotService
 
     public nint GetForegroundWindowHandle() => GetForegroundWindow();
 
-    public void ActivateWindow(nint handle)
+    public void WaitForDesktopComposition()
     {
-        if (!IsWindow(handle))
+        Marshal.ThrowExceptionForHR(DwmFlush());
+    }
+
+    public BitmapSource CaptureWindow(nint handle, uint expectedProcessId) =>
+        CaptureTargetWindow(handle, expectedProcessId);
+
+    public BitmapSource CaptureActiveWindow(nint? handle = null)
+    {
+        var target = handle ?? GetForegroundWindow();
+        return CaptureTargetWindow(target, null);
+    }
+
+    private static BitmapSource CaptureTargetWindow(nint handle, uint? expectedProcessId)
+    {
+        if (handle == 0 || !IsWindow(handle))
         {
-            throw new InvalidOperationException("撮影対象のウィンドウを特定できません。");
+            throw new InvalidOperationException("撮影対象のウィンドウが存在しません。");
         }
         GetWindowThreadProcessId(handle, out var processId);
+        if (expectedProcessId.HasValue && processId != expectedProcessId.Value)
+        {
+            throw new InvalidOperationException("選択したウィンドウが変更されたため、撮影を中止しました。");
+        }
         if (processId == Environment.ProcessId)
         {
             throw new InvalidOperationException("Manual Recorder自身は撮影対象にできません。");
         }
-        if (!SetForegroundWindow(handle))
+        if (!IsWindowVisible(handle))
         {
-            throw new InvalidOperationException("選択したウィンドウを前面にできませんでした。");
+            throw new InvalidOperationException("撮影対象のウィンドウが表示されていません。");
         }
-    }
+        if (IsIconic(handle))
+        {
+            throw new InvalidOperationException("撮影対象が最小化されています。ウィンドウを元に戻してから撮影してください。");
+        }
+        if (GetWindowDisplayAffinity(handle, out var affinity) && affinity != 0)
+        {
+            throw new InvalidOperationException("撮影対象は画面キャプチャから保護されています。");
+        }
 
-    public BitmapSource CaptureActiveWindow(nint? handle = null)
-    {
-        var hWnd = handle ?? GetForegroundWindow();
-        if (hWnd == 0)
+        var boundsResult = DwmGetWindowAttribute(handle, 9, out var rect, Marshal.SizeOf<RECT>());
+        if (boundsResult != 0 || rect.Width <= 0 || rect.Height <= 0)
         {
-            throw new InvalidOperationException("フォーカス中のウィンドウを取得できませんでした。");
-        }
-        GetWindowThreadProcessId(hWnd, out var processId);
-        if (processId == Environment.ProcessId)
-        {
-            throw new InvalidOperationException("Manual Recorder自身がアクティブです。撮影対象を選択してください。");
-        }
-        RECT rect;
-        var result = DwmGetWindowAttribute(hWnd, 9, out rect, Marshal.SizeOf<RECT>());
-        if (result != 0 && !GetWindowRect(hWnd, out rect))
-        {
-            throw new InvalidOperationException("ウィンドウ範囲を取得できませんでした。");
+            if (!GetWindowRect(handle, out rect))
+            {
+                throw new InvalidOperationException("ウィンドウ範囲を取得できませんでした。");
+            }
         }
         if (rect.Width <= 0 || rect.Height <= 0)
         {
-            throw new InvalidOperationException("ウィンドウ範囲が不正です。");
+            throw new InvalidOperationException("ウィンドウ範囲を取得できませんでした。");
         }
-        return CaptureRectangle(rect.Left, rect.Top, rect.Width, rect.Height);
+
+        using var bitmap = new Bitmap(rect.Width, rect.Height,
+            System.Drawing.Imaging.PixelFormat.Format32bppRgb);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            var deviceContext = graphics.GetHdc();
+            bool captured;
+            try
+            {
+                captured = PrintWindow(handle, deviceContext, PrintWindowRenderFullContent);
+            }
+            finally
+            {
+                graphics.ReleaseHdc(deviceContext);
+            }
+            if (!captured)
+            {
+                throw new InvalidOperationException(
+                    "ウィンドウ内容を取得できませんでした。保護された画面、またはキャプチャに対応しないアプリの可能性があります。");
+            }
+        }
+
+        if (!IsWindow(handle))
+        {
+            throw new InvalidOperationException("撮影中に対象ウィンドウが閉じられたため、撮影を中止しました。");
+        }
+        GetWindowThreadProcessId(handle, out var currentProcessId);
+        if (currentProcessId != processId ||
+            (expectedProcessId.HasValue && currentProcessId != expectedProcessId.Value))
+        {
+            throw new InvalidOperationException("撮影中に対象ウィンドウが変更されたため、撮影を中止しました。");
+        }
+        return ToBitmapSource(bitmap);
     }
 
     public BitmapSource CaptureRegion(int left, int top, int width, int height)
@@ -140,20 +192,25 @@ public sealed class ScreenshotService
             using var bitmap = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
             using var graphics = Graphics.FromImage(bitmap);
             graphics.CopyFromScreen(left, top, 0, 0, new System.Drawing.Size(width, height), CopyPixelOperation.SourceCopy);
-            using var stream = new MemoryStream();
-            bitmap.Save(stream, ImageFormat.Png);
-            stream.Position = 0;
-            var source = new BitmapImage();
-            source.BeginInit();
-            source.CacheOption = BitmapCacheOption.OnLoad;
-            source.StreamSource = stream;
-            source.EndInit();
-            source.Freeze();
-            return source;
+            return ToBitmapSource(bitmap);
         }
         catch (Exception ex)
         {
             throw new InvalidOperationException("スクリーンショットを取得できませんでした。", ex);
         }
+    }
+
+    private static BitmapSource ToBitmapSource(Bitmap bitmap)
+    {
+        using var stream = new MemoryStream();
+        bitmap.Save(stream, ImageFormat.Png);
+        stream.Position = 0;
+        var source = new BitmapImage();
+        source.BeginInit();
+        source.CacheOption = BitmapCacheOption.OnLoad;
+        source.StreamSource = stream;
+        source.EndInit();
+        source.Freeze();
+        return source;
     }
 }
