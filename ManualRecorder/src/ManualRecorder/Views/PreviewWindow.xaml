@@ -45,7 +45,7 @@
               Click="DeleteAnnotationButton_Click" IsEnabled="False"/>
       <Button x:Name="OcrButton" Content="OCRで文字を読み取る"
               Click="OcrButton_Click" Margin="4"/>
-      <TextBlock Text="文字は四隅で拡大・縮小、上下中央で高さ、左右中央で幅を変更。矢印は始点からドラッグで描画"
+      <TextBlock x:Name="EditModeHint" Text="選択：注釈をクリックして移動やサイズ変更ができます。"
                  VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420" Margin="8"/>
     </WrapPanel>
     <Border Grid.Row="1" Background="#E7EDF3">

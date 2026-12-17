@@ -15,16 +15,39 @@
                    HorizontalAlignment="Right" VerticalAlignment="Center"/>
       </DockPanel>
     </Border>
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,6">
-      <Button Content="新規作成" Command="{Binding NewCommand}"/>
-      <Button Content="既存を開く" Command="{Binding OpenCommand}"/>
-      <Button Content="保存" Command="{Binding SaveCommand}"/>
-      <Button Content="名前を付けて保存" Command="{Binding SaveAsCommand}"/>
-      <Button Content="撮影して手順追加" Click="CaptureButton_Click"/>
-      <Button Content="テキストのみ手順追加" Click="AddTextOnlyStepButton_Click"/>
-      <Button Content="設定" Click="SettingsButton_Click"/>
-      <Button Content="保存先を開く" Command="{Binding OpenDestinationCommand}"/>
-    </StackPanel>
+    <WrapPanel DockPanel.Dock="Top" Margin="8,4">
+      <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4" Padding="6" Margin="3">
+        <StackPanel>
+          <TextBlock Text="プロジェクト" FontWeight="SemiBold" Foreground="#475569" Margin="3,0,3,4"/>
+          <WrapPanel>
+            <Button Content="新規作成" Command="{Binding NewCommand}" ToolTip="新しいマニュアルを作成します"/>
+            <Button Content="既存を開く" Command="{Binding OpenCommand}" ToolTip="保存済みマニュアルを開きます"/>
+            <Button Content="保存" Command="{Binding SaveCommand}" ToolTip="現在のマニュアルを保存します"/>
+            <Button Content="名前を付けて保存" Command="{Binding SaveAsCommand}"/>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+      <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4" Padding="6" Margin="3">
+        <StackPanel>
+          <TextBlock Text="手順を追加" FontWeight="SemiBold" Foreground="#475569" Margin="3,0,3,4"/>
+          <WrapPanel>
+            <Button Content="画面を撮影して追加" Click="CaptureButton_Click"
+                    ToolTip="画面を撮影し、説明や注意事項を付けて手順に追加します"/>
+            <Button Content="写真なし手順を追加" Click="AddTextOnlyStepButton_Click"
+                    ToolTip="画像を使わず、文章だけの手順を追加します"/>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+      <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4" Padding="6" Margin="3">
+        <StackPanel>
+          <TextBlock Text="補助" FontWeight="SemiBold" Foreground="#475569" Margin="3,0,3,4"/>
+          <WrapPanel>
+            <Button Content="設定" Click="SettingsButton_Click"/>
+            <Button Content="保存先を開く" Command="{Binding OpenDestinationCommand}"/>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+    </WrapPanel>
     <Grid DockPanel.Dock="Top" Margin="12,4">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="90"/>
@@ -77,8 +100,33 @@
           <Button Content="↑" Command="{Binding MoveUpCommand}"/>
           <Button Content="↓" Command="{Binding MoveDownCommand}"/>
         </StackPanel>
-        <ListBox ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}"
-                 DisplayMemberPath="DisplayText"/>
+        <Grid>
+          <ListBox ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}"
+                   DisplayMemberPath="DisplayText"/>
+          <Border Background="White" IsHitTestVisible="False" Padding="18">
+            <Border.Style>
+              <Style TargetType="Border">
+                <Setter Property="Visibility" Value="Collapsed"/>
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Steps.Count}" Value="0">
+                    <Setter Property="Visibility" Value="Visible"/>
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Border.Style>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="知識を手順として残しましょう"
+                         FontSize="17" FontWeight="SemiBold" Foreground="#334155"
+                         TextAlignment="Center" Margin="4"/>
+              <TextBlock Text="画面を撮影して手順にするか、写真なしで文章だけの手順を追加できます。"
+                         Foreground="#64748B" TextWrapping="Wrap" TextAlignment="Center"
+                         Margin="4"/>
+              <TextBlock Text="登録した手順は、並べ替え・編集してWordマニュアルにできます。"
+                         Foreground="#64748B" TextWrapping="Wrap" TextAlignment="Center"
+                         Margin="4"/>
+            </StackPanel>
+          </Border>
+        </Grid>
       </DockPanel>
       <Grid Grid.Column="1" Margin="12,0,0,0">
         <Grid.RowDefinitions>

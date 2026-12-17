@@ -13,9 +13,35 @@ public sealed partial class OcrAssistantWindow : Window
     public OcrAssistantWindow(LocalOcrResult result, string currentDescription)
     {
         InitializeComponent();
+        UpdateActionFields();
         StatusText.Text = result.Status;
         RecognizedLinesList.ItemsSource = result.Lines;
         DescriptionBox.Text = currentDescription;
+    }
+
+    private void ActionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (IsInitialized)
+        {
+            UpdateActionFields();
+        }
+    }
+
+    private void UpdateActionFields()
+    {
+        var actionName = (ActionList.SelectedItem as ComboBoxItem)?.Tag as string;
+        var hasAction = Enum.TryParse(actionName, out OcrAction action);
+        var isEnter = hasAction && action == OcrAction.Enter;
+        var needsTargetType = !hasAction || action != OcrAction.Verify;
+        var supportsConfirmation = !hasAction ||
+            action is OcrAction.Click or OcrAction.Enter or OcrAction.Select;
+
+        TargetTypeLabel.Visibility = needsTargetType ? Visibility.Visible : Visibility.Collapsed;
+        TargetTypeList.Visibility = needsTargetType ? Visibility.Visible : Visibility.Collapsed;
+        InputValueLabel.Visibility = isEnter ? Visibility.Visible : Visibility.Collapsed;
+        InputValueBox.Visibility = isEnter ? Visibility.Visible : Visibility.Collapsed;
+        ConfirmationTextLabel.Visibility = supportsConfirmation ? Visibility.Visible : Visibility.Collapsed;
+        ConfirmationTextBox.Visibility = supportsConfirmation ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void CreateCandidate_Click(object sender, RoutedEventArgs e)
@@ -45,7 +71,7 @@ public sealed partial class OcrAssistantWindow : Window
         {
             MessageBox.Show(this,
                 action == OcrAction.Enter
-                    ? "認識結果を選択し、入力する値を入力してください。"
+                    ? "入力する値を入力してください。"
                     : "候補に使う認識結果を選択してください。",
                 "操作説明", MessageBoxButton.OK, MessageBoxImage.Information);
             return;

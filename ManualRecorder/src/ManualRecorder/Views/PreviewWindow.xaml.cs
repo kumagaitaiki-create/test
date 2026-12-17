@@ -73,6 +73,7 @@ public sealed partial class PreviewWindow : Window
         Loaded += (_, _) => Redraw();
         Closed += (_, _) => _editor.ClearHistory();
         UpdateHistoryButtons();
+        UpdateEditModeHint();
     }
 
     public void SetExistingText(string description, string note, string caution)
@@ -884,6 +885,7 @@ public sealed partial class PreviewWindow : Window
         {
             return;
         }
+        UpdateEditModeHint();
         foreach (var visual in _annotationVisuals.Values)
         {
             visual.IsHitTestVisible = IsObjectSelectionMode;
@@ -896,6 +898,24 @@ public sealed partial class PreviewWindow : Window
         {
             SelectAnnotation(null);
         }
+    }
+
+    private void UpdateEditModeHint()
+    {
+        if (EditModeHint == null)
+        {
+            return;
+        }
+        EditModeHint.Text = SelectedEditMode switch
+        {
+            "選択" => "選択：注釈をクリックして移動、サイズ変更、削除できます。",
+            "マスキング" => "マスキング：隠したい情報をドラッグして黒く塗ります。",
+            "赤枠" => "赤枠：強調したい範囲をドラッグします。",
+            "矢印" => "矢印：始点から終点へドラッグして描きます。",
+            "切り抜き" => "切り抜き：残したい範囲をドラッグします。",
+            "文字" => "文字：画像をクリックして追加。選択後、枠のハンドルでサイズ変更できます。",
+            _ => "編集モードを選んで画像を操作します。"
+        };
     }
 
     private void DescriptionBox_GotFocus(object sender, RoutedEventArgs e)
