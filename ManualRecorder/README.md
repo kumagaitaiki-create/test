@@ -1,0 +1,74 @@
+# Manual Recorder
+
+WPF/.NET 8による、ユーザー操作時だけスクリーンショットを取得するWindowsマニュアル作成ツールです。安全重視モードのみを実装し、キーボード入力・マウス操作・クリップボード・画面の常時監視を行いません。
+
+## 技術構成
+
+- C# / WPF / MVVM
+- .NET 8 `win-x64`
+- DocumentFormat.OpenXml（Microsoft Word `.docx`生成）
+- System.Drawing.Common（スクリーンショット取得）
+- JSON + プロジェクト単位のPNGファイル
+- PyInstallerではなく.NET自己完結型発行
+- Inno Setupによるユーザー単位インストール
+- GitHub Actions Windowsランナーによるビルド
+
+## セキュリティ
+
+- 撮影は撮影ボタンまたは明示的に有効化したショートカットだけで開始します。
+- 低レベルキーボードフックやキー入力保存は使用しません。
+- `RegisterHotKey`で固定の`Ctrl+Shift+F9`のみ登録します。
+- アクティブウィンドウ撮影ではウィンドウ一覧から明示選択でき、選択が不明な場合は安全に中止します。
+- 撮影失敗時は全画面へ自動切り替えしません。
+- 取得画像は承認前にプロジェクトへ保存しません。
+- マスキングは不透明な単色塗りつぶしです。承認済みの再生成PNGだけをプロジェクトとWordへ保存します。
+- 設定は `%LocalAppData%\Manual Recorder`、プロジェクトは利用者指定フォルダーへ保存します。
+- 外部通信、クラウドAPI、自動更新、テレメトリを実装していません。
+
+## ソースからの実行
+
+Windows 10/11にVisual Studio 2022または.NET 8 SDKを用意します。
+
+```powershell
+cd ManualRecorder
+dotnet restore .\ManualRecorder.sln
+dotnet run --project .\src\ManualRecorder\ManualRecorder.csproj
+```
+
+利用者向けのビルド:
+
+```powershell
+cd ManualRecorder
+.\build.ps1
+```
+
+Inno Setup 6が必要です。生成物は次の通りです。
+
+- `publish\ManualRecorder.exe`
+- `dist\ManualRecorder_Setup.exe`
+
+## Windowsでのビルド
+
+GitHub Actionsで「Manual Recorder Windows build」を手動実行し、`ManualRecorder-Windows` Artifactをダウンロードします。
+
+## 使用方法
+
+1. 「新規作成」を押し、マニュアル名を入力します。
+2. 撮影方式を設定し、必要に応じてショートカットを有効化します。
+3. 「撮影して手順追加」を押します。
+4. アクティブウィンドウを撮る場合はウィンドウ一覧から対象を選びます。
+5. プレビューでマスキング、赤枠、矢印、文字、切り抜きを行います。
+6. 操作説明・補足・注意事項を入力し、「手順として登録」を押します。
+7. 左側の一覧で選択、削除、上下移動、説明編集、画像再編集を行います。
+8. 「保存」でJSONとPNG付きプロジェクトを保存します。
+9. 「マニュアル生成（Word）」で`.docx`を出力します。
+
+アンインストール時、ユーザーが作成したマニュアルやプロジェクトは削除しません。
+
+## テスト
+
+```powershell
+dotnet test .\tests\ManualRecorder.Tests\ManualRecorder.Tests.csproj
+```
+
+手動確認項目と実行可能範囲は[TEST_RESULTS.md](TEST_RESULTS.md)、操作手順は[USER_GUIDE.md](USER_GUIDE.md)を参照してください。

@@ -1,0 +1,12 @@
+<Window x:Class="ManualRecorder.Views.RegionPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="撮影範囲を選択"
+        WindowStyle="None" AllowsTransparency="True" Background="#44000000"
+        Topmost="True" ResizeMode="NoResize" Cursor="Cross">
+  <Canvas x:Name="CaptureCanvas"
+          MouseLeftButtonDown="CaptureCanvas_MouseLeftButtonDown"
+          MouseMove="CaptureCanvas_MouseMove"
+          MouseLeftButtonUp="CaptureCanvas_MouseLeftButtonUp"
+          KeyDown="CaptureCanvas_KeyDown"/>
+</Window>

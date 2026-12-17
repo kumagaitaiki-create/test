@@ -1,0 +1,37 @@
+name: Manual Recorder Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ManualRecorder/**"
+      - ".github/workflows/manual-recorder-windows.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: ManualRecorder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+        shell: pwsh
+      - name: Build, test, publish, and package
+        run: .\build.ps1
+        shell: pwsh
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ManualRecorder-Windows
+          path: |
+            ManualRecorder/dist/ManualRecorder_Setup.exe
+            ManualRecorder/publish/ManualRecorder.exe
+          if-no-files-found: error

@@ -1,0 +1,261 @@
+using System;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media.Imaging;
+using ManualRecorder.Models;
+using ManualRecorder.Services;
+using ManualRecorder.ViewModels;
+using ManualRecorder.Views;
+
+namespace ManualRecorder;
+
+public sealed partial class MainWindow : Window
+{
+    private readonly MainViewModel _viewModel = new();
+    private readonly ScreenshotService _screenshot = new();
+    private HwndSource? _source;
+    private const int HotKeyId = 7301;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        DataContext = _viewModel;
+        Loaded += MainWindow_Loaded;
+        Closing += MainWindow_Closing;
+        UpdateHotKeyStatus();
+    }
+
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        _source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+        _source?.AddHook(HwndHook);
+        RegisterHotKey();
+    }
+
+    private nint HwndHook(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
+    {
+        if (msg == 0x0312 && wParam == new nint(HotKeyId))
+        {
+            handled = true;
+            CaptureFromHotKey();
+        }
+        return 0;
+    }
+
+    private void RegisterHotKey()
+    {
+        UnregisterHotKey();
+        if (!_viewModel.Settings.HotKey.Equals("Ctrl+Shift+F9", StringComparison.OrdinalIgnoreCase))
+        {
+            UpdateHotKeyStatus();
+            return;
+        }
+        var handle = new WindowInteropHelper(this).Handle;
+        if (!NativeMethods.RegisterHotKey(handle, HotKeyId, 0x0002 | 0x0004, 0x78))
+        {
+            MessageBox.Show("Ctrl+Shift+F9を登録できませんでした。他のアプリとの競合を確認してください。",
+                "ショートカット", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        UpdateHotKeyStatus();
+    }
+
+    private void UnregisterHotKey()
+    {
+        if (_source != null)
+        {
+            var handle = new WindowInteropHelper(this).Handle;
+            NativeMethods.UnregisterHotKey(handle, HotKeyId);
+        }
+    }
+
+    private void UpdateHotKeyStatus()
+    {
+        if (HotKeyStatus == null)
+        {
+            return;
+        }
+        HotKeyStatus.Text = _viewModel.Settings.HotKey.Length == 0
+            ? "撮影ショートカット: 無効"
+            : $"撮影ショートカット: {_viewModel.Settings.HotKey} 有効";
+    }
+
+    private void MainWindow_Closing(object? sender, CancelEventArgs e)
+    {
+        UnregisterHotKey();
+        _source?.RemoveHook(HwndHook);
+    }
+
+    private void CaptureButton_Click(object sender, RoutedEventArgs e)
+    {
+        Capture(false);
+    }
+
+    private void CaptureFromHotKey()
+    {
+        Capture(true);
+    }
+
+    private void Capture(bool fromHotKey)
+    {
+        try
+        {
+            BitmapSource image;
+            if (_viewModel.Settings.CaptureMode == CaptureMode.FullScreen)
+            {
+                if (!_viewModel.Settings.FullScreenEnabled)
+                {
+                    MessageBox.Show("画面全体撮影を設定画面で有効にしてください。",
+                        "撮影", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                if (MessageBox.Show("全ての画面に表示された内容が撮影されます。続行しますか？",
+                    "画面全体の撮影", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                {
+                    return;
+                }
+                image = _screenshot.CaptureFullScreen();
+            }
+            else if (_viewModel.Settings.CaptureMode == CaptureMode.Region)
+            {
+                var region = ShowRegionPicker();
+                if (region == null)
+                {
+                    return;
+                }
+                image = _screenshot.CaptureRegion(region.Value.X, region.Value.Y,
+                    region.Value.Width, region.Value.Height);
+            }
+            else
+            {
+                nint handle = 0;
+                if (fromHotKey)
+                {
+                    handle = _screenshot.GetForegroundWindowHandle();
+                }
+                else
+                {
+                    var picker = new WindowPickerWindow(_screenshot.GetWindowCandidates());
+                    picker.Owner = this;
+                    if (picker.ShowDialog() != true)
+                    {
+                        return;
+                    }
+                    handle = picker.SelectedHandle;
+                    _screenshot.ActivateWindow(handle);
+                    Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                }
+                image = _screenshot.CaptureActiveWindow(handle);
+            }
+            ShowPreview(image);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "撮影できません", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private Int32Rect? ShowRegionPicker()
+    {
+        var overlay = new RegionPickerWindow();
+        overlay.Owner = this;
+        if (overlay.ShowDialog() == true)
+        {
+            return overlay.SelectedRegion;
+        }
+        return null;
+    }
+
+    private void ShowPreview(BitmapSource image)
+    {
+        var preview = new PreviewWindow(image, _viewModel.Settings.SensitiveConfirmationEnabled, false);
+        preview.Owner = this;
+        if (preview.ShowDialog() != true)
+        {
+            return;
+        }
+        if (preview.AcceptedPng != null)
+        {
+            try
+            {
+                _viewModel.RegisterApprovedStep(preview.StepDescription, preview.StepNote,
+                    preview.StepCaution, preview.AcceptedPng);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "手順登録", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+    }
+
+    private void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new SettingsWindow(_viewModel.Settings);
+        window.Owner = this;
+        if (window.ShowDialog() == true)
+        {
+            if (_viewModel.Settings.RememberSettings)
+            {
+                new AppSettingsService().Save(_viewModel.Settings);
+            }
+            UnregisterHotKey();
+            RegisterHotKey();
+            UpdateHotKeyStatus();
+        }
+    }
+
+    private void EditStepButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.SelectedStep == null)
+        {
+            MessageBox.Show("編集する手順を選択してください。");
+            return;
+        }
+        var dialog = new TextInputWindow();
+        dialog.Owner = this;
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+        _viewModel.SelectedStep.Description = dialog.InputText;
+    }
+
+    private void EditImageButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.SelectedStep == null)
+        {
+            MessageBox.Show("編集する手順を選択してください。");
+            return;
+        }
+        try
+        {
+            var path = ProjectStorageService.ResolveProjectImage(
+                _viewModel.Project.ProjectDirectory, _viewModel.SelectedStep.ImageFile);
+            var source = new BitmapImage(new Uri(path));
+            var preview = new PreviewWindow(source, _viewModel.Settings.SensitiveConfirmationEnabled, true);
+            preview.SetExistingText(_viewModel.SelectedStep.Description,
+                _viewModel.SelectedStep.Note, _viewModel.SelectedStep.Caution);
+            preview.Owner = this;
+            if (preview.ShowDialog() == true && preview.AcceptedPng != null)
+            {
+                _viewModel.ReplaceApprovedImage(_viewModel.SelectedStep, preview.AcceptedPng);
+                _viewModel.SelectedStep.Description = preview.StepDescription;
+                _viewModel.SelectedStep.Note = preview.StepNote;
+                _viewModel.SelectedStep.Caution = preview.StepCaution;
+            }
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "画像の再編集", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private static class NativeMethods
+    {
+        [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+        internal static extern bool RegisterHotKey(nint hWnd, int id, uint fsModifiers, uint vk);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        internal static extern bool UnregisterHotKey(nint hWnd, int id);
+    }
+}

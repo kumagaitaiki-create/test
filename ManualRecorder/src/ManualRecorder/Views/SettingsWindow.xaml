@@ -1,0 +1,51 @@
+<Window x:Class="ManualRecorder.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="撮影設定" Height="470" Width="520"
+        WindowStartupLocation="CenterOwner">
+  <Grid Margin="14">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <TextBlock Text="撮影対象" FontWeight="Bold" Margin="0,0,0,6"/>
+    <ComboBox x:Name="CaptureModeBox" Grid.Row="1" Margin="0,0,0,10">
+      <ComboBoxItem Content="アクティブウィンドウ"/>
+      <ComboBoxItem Content="範囲指定"/>
+      <ComboBoxItem Content="画面全体"/>
+    </ComboBox>
+    <CheckBox x:Name="PreviewCheck" Grid.Row="2" Content="撮影後にプレビューを表示（必須）" IsChecked="True" IsEnabled="False" Margin="0,4"/>
+    <CheckBox x:Name="SensitiveCheck" Grid.Row="3" Content="保存前に機密情報を確認" Margin="0,4"/>
+    <CheckBox x:Name="FullScreenCheck" Grid.Row="4" Content="画面全体撮影を有効化" Checked="FullScreenCheck_Checked" Margin="0,4"/>
+    <CheckBox x:Name="RememberCheck" Grid.Row="5" Content="前回の設定を保持" Margin="0,4"/>
+    <Grid Grid.Row="6" Margin="0,10,0,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="150"/>
+        <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <TextBlock Text="撮影ショートカット"/>
+      <ComboBox x:Name="HotKeyBox" Grid.Column="1" Grid.ColumnSpan="2">
+        <ComboBoxItem Content="無効"/>
+        <ComboBoxItem Content="Ctrl+Shift+F9"/>
+      </ComboBox>
+      <TextBlock Grid.Row="1" Text="画像保存先" Margin="0,8,0,0"/>
+      <TextBox x:Name="ImageDirectoryBox" Grid.Row="1" Grid.Column="1" Margin="0,8,4,0"/>
+      <Button x:Name="DirectoryButton" Grid.Row="1" Grid.Column="2" Content="選択" Margin="0,8,0,0" Click="DirectoryButton_Click"/>
+    </Grid>
+    <StackPanel Grid.Row="7" Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button Content="キャンセル" IsCancel="True"/>
+      <Button Content="設定を保存" IsDefault="True" Click="Save_Click"/>
+    </StackPanel>
+  </Grid>
+</Window>
