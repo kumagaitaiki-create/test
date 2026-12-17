@@ -9,6 +9,7 @@ public static class BitmapImageFileLoader
     {
         var image = new BitmapImage();
         image.BeginInit();
+        image.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
         image.CacheOption = BitmapCacheOption.OnLoad;
         image.UriSource = new Uri(path, UriKind.Absolute);
         image.EndInit();

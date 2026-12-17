@@ -55,7 +55,7 @@ public sealed class ImageEditorHistoryTests
     }
 
     [Fact]
-    public void BitmapImageFileLoader_LoadFromFileReleasesImageForReplacement()
+    public void BitmapImageFileLoader_ReloadsChangedImageAndReleasesFileForReplacement()
     {
         RunSta(() =>
         {
@@ -65,12 +65,15 @@ public sealed class ImageEditorHistoryTests
             var replacementPath = Path.Combine(directory, "replacement.png");
             try
             {
-                SavePng(imagePath, CreateImage());
-                SavePng(replacementPath, CreateImage());
+                SavePng(imagePath, CreateSolidImage(Colors.Red));
+                SavePng(replacementPath, CreateSolidImage(Colors.Blue));
                 var loaded = BitmapImageFileLoader.LoadFromFile(imagePath);
 
                 Assert.True(loaded.IsFrozen);
+                Assert.Equal(Colors.Red.R, GetPixel(loaded, 0, 0).R);
                 File.Move(replacementPath, imagePath, true);
+                var reloaded = BitmapImageFileLoader.LoadFromFile(imagePath);
+                Assert.Equal(Colors.Blue.B, GetPixel(reloaded, 0, 0).B);
                 GC.KeepAlive(loaded);
             }
             finally
@@ -175,17 +178,19 @@ public sealed class ImageEditorHistoryTests
         });
     }
 
-    private static BitmapSource CreateImage()
+    private static BitmapSource CreateImage() => CreateSolidImage(Colors.White);
+
+    private static BitmapSource CreateSolidImage(Color color)
     {
         const int width = 100;
         const int height = 100;
         var pixels = new byte[width * height * 4];
         for (var index = 0; index < pixels.Length; index += 4)
         {
-            pixels[index] = 255;
-            pixels[index + 1] = 255;
-            pixels[index + 2] = 255;
-            pixels[index + 3] = 255;
+            pixels[index] = color.B;
+            pixels[index + 1] = color.G;
+            pixels[index + 2] = color.R;
+            pixels[index + 3] = color.A;
         }
         var image = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null,
             pixels, width * 4);

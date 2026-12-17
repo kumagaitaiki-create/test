@@ -200,6 +200,7 @@ public sealed class MainViewModel : ObservableObject
             }
             throw;
         }
+        SelectedPreview = null;
         LoadPreview();
         Status = "承認済みの画像に差し替えました。";
     }
