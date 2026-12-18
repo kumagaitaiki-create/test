@@ -176,9 +176,36 @@ public sealed partial class MainWindow : Window
 
     private void ScreenRecordingButton_Click(object sender, RoutedEventArgs e)
     {
-        MessageBox.Show(this,
-            "動画編集とマスキングが未実装のため、未加工動画の手順登録は安全上無効です。",
-            "動画付き手順", MessageBoxButton.OK, MessageBoxImage.Information);
+        var dialog = new ScreenRecordingWindow(addToManual: true) { Owner = this };
+        if (dialog.ShowDialog() == true && dialog.RegisteredVideoPath != null)
+        {
+            try
+            {
+                _viewModel.RegisterVideoStep(
+                    dialog.StepDescription,
+                    dialog.StepNote,
+                    dialog.StepCaution,
+                    dialog.RegisteredVideoPath,
+                    dialog.PosterPng);
+            }
+            catch (Exception exception)
+            {
+                MessageBox.Show(this, exception.Message, "動画付き手順を登録できません",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                try
+                {
+                    if (File.Exists(dialog.RegisteredVideoPath))
+                        File.Delete(dialog.RegisteredVideoPath);
+                }
+                catch
+                {
+                    // The project copy is authoritative; temporary cleanup failure is non-fatal.
+                }
+            }
+        }
     }
 
     private void ScreenRecordingSaveButton_Click(object sender, RoutedEventArgs e)
@@ -239,6 +266,34 @@ public sealed partial class MainWindow : Window
         catch (Exception exception)
         {
             MessageBox.Show(this, exception.Message, "動画を再生できません",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ReplaceVideoButton_Click(object sender, RoutedEventArgs e)
+    {
+        var step = _viewModel.SelectedStep;
+        if (step == null || string.IsNullOrWhiteSpace(step.VideoFile))
+        {
+            MessageBox.Show(this, "動画付き手順を選択してください。", "動画差し替え",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "差し替えるMP4を選択",
+            Filter = "MP4動画 (*.mp4)|*.mp4",
+            DefaultExt = "mp4"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+        try
+        {
+            _viewModel.ReplaceVideo(step, dialog.FileName);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "動画を差し替えできません",
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }

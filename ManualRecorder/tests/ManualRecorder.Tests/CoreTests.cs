@@ -353,7 +353,7 @@ public sealed class CoreTests
         Assert.Equal("手順2：B [画像]", step.DisplayText);
         step.VideoFile = "videos/a.mp4";
         Assert.Contains(nameof(ManualStep.DisplayText), notifications);
-        Assert.Equal("手順2：B [動画]", step.DisplayText);
+        Assert.Equal("手順2：B [▶ 動画]", step.DisplayText);
     }
 
     [Fact]

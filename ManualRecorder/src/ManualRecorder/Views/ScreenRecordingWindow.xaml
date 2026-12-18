@@ -98,23 +98,72 @@
         <RowDefinition Height="*"/>
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
-      <MediaElement x:Name="VideoPreview" LoadedBehavior="Manual" UnloadedBehavior="Manual"
-                    Stretch="Uniform" MediaOpened="VideoPreview_MediaOpened"
-                    MediaEnded="VideoPreview_MediaEnded" MediaFailed="VideoPreview_MediaFailed"/>
+      <Grid>
+        <MediaElement x:Name="VideoPreview" LoadedBehavior="Manual" UnloadedBehavior="Manual"
+                      Stretch="Fill" MediaOpened="VideoPreview_MediaOpened"
+                      MediaEnded="VideoPreview_MediaEnded" MediaFailed="VideoPreview_MediaFailed"/>
+        <Canvas x:Name="MaskCanvas" Background="#01000000"
+                MouseLeftButtonDown="MaskCanvas_MouseLeftButtonDown"
+                MouseMove="MaskCanvas_MouseMove"
+                MouseLeftButtonUp="MaskCanvas_MouseLeftButtonUp"/>
+      </Grid>
       <StackPanel Grid.Row="1" Margin="0,8">
         <Slider x:Name="SeekSlider" Minimum="0" Maximum="1"
                 ValueChanged="SeekSlider_ValueChanged"/>
         <TextBlock x:Name="PreviewTimeText" Text="00:00:00 / 00:00:00"
                    HorizontalAlignment="Right"/>
+        <WrapPanel Margin="0,8,0,0">
+          <CheckBox x:Name="WholeVideoMaskCheck" Content="動画全体" IsChecked="True"
+                    Margin="0,0,12,0"/>
+          <TextBlock Text="開始" VerticalAlignment="Center"/>
+          <TextBox x:Name="MaskStartText" Width="70" Margin="6,0,12,0" Text="00:00"/>
+          <TextBlock Text="終了" VerticalAlignment="Center"/>
+          <TextBox x:Name="MaskEndText" Width="70" Margin="6,0,12,0" Text="00:00"/>
+          <Button Content="マスキングを追加" Click="AddMask_Click"/>
+          <Button Content="マスキングを削除" Click="RemoveMask_Click"/>
+        </WrapPanel>
+        <ListBox x:Name="MaskList" Height="64" Margin="0,6,0,0"/>
       </StackPanel>
-      <DockPanel Grid.Row="2">
-        <TextBlock Text="保存前に動画全体を確認してください。" VerticalAlignment="Center"/>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Grid Grid.Row="2">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="360"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="保存前に動画全体を確認してください。" VerticalAlignment="Top"/>
+        <Grid Grid.Column="1">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+            <TextBlock Text="操作説明" Width="70" VerticalAlignment="Center"/>
+            <TextBox x:Name="StepDescriptionText" Width="280"/>
+          </StackPanel>
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,4">
+            <TextBlock Text="補足説明" Width="70" VerticalAlignment="Center"/>
+            <TextBox x:Name="StepNoteText" Width="280"/>
+          </StackPanel>
+          <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,4">
+            <TextBlock Text="注意事項" Width="70" VerticalAlignment="Center"/>
+            <TextBox x:Name="StepCautionText" Width="280"/>
+          </StackPanel>
+        </Grid>
+      </Grid>
+      <DockPanel Grid.Row="3" Margin="0,6,0,0" VerticalAlignment="Bottom">
+        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
           <Button Content="先頭から再生" Click="Replay_Click"/>
           <Button x:Name="PlayPauseButton" Content="再生" Click="PlayPause_Click"/>
+          <Button Content="編集結果を確認" Click="PreviewEdited_Click"/>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
           <Button Content="破棄" Click="Discard_Click"/>
           <Button x:Name="SaveButton" Content="保存..." IsDefault="True" Click="Save_Click"/>
+          <Button x:Name="RegisterButton" Content="手順として登録" Visibility="Collapsed"
+                  IsDefault="True" Click="Register_Click"/>
         </StackPanel>
       </DockPanel>
     </Grid>

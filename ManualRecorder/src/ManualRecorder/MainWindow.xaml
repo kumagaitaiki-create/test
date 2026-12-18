@@ -33,14 +33,11 @@
           <WrapPanel>
             <Button Content="画面を撮影して追加" Click="CaptureButton_Click"
                     ToolTip="画面を撮影し、説明や注意事項を付けて手順に追加します"/>
-            <Button Content="画像を挿入して追加" Click="InsertImageButton_Click"
-                    ToolTip="PC内の画像を選択して手順として追加します"/>
-            <Button Content="画面を録画して追加（準備中）" Click="ScreenRecordingButton_Click"
-                    IsEnabled="False"
-                    ToolTip="マスキング前の動画を登録しないよう、動画編集機能の実装まで無効です"/>
+            <Button Content="画面を録画して追加" Click="ScreenRecordingButton_Click"
+                    ToolTip="録画を確認し、マスキング後に手順として登録します"/>
             <Button Content="画面録画を保存" Click="ScreenRecordingSaveButton_Click"
                     ToolTip="動画をプレビューしてからMP4として保存します"/>
-            <Button Content="写真なし手順を追加" Click="AddTextOnlyStepButton_Click"
+            <Button Content="テキストのみ追加" Click="AddTextOnlyStepButton_Click"
                     ToolTip="画像を使わず、文章だけの手順を追加します"/>
           </WrapPanel>
         </StackPanel>
@@ -102,6 +99,7 @@
         <WrapPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
           <Button Content="説明を編集" Click="EditStepButton_Click"/>
           <Button Content="画像編集・挿入" Click="EditImageButton_Click"/>
+          <Button Content="動画差し替え" Click="ReplaceVideoButton_Click"/>
           <Button Content="動画再生" Click="PlayVideoButton_Click"/>
           <Button Content="複製" Command="{Binding DuplicateCommand}"/>
           <Button Content="削除" Command="{Binding DeleteCommand}"/>

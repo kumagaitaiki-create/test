@@ -293,6 +293,42 @@ public sealed class MainViewModel : ObservableObject
         }, "動画付き手順を登録しました。");
     }
 
+    public void ReplaceVideo(ManualStep step, string sourceVideo)
+    {
+        if (step == null)
+            throw new ArgumentNullException(nameof(step));
+        if (string.IsNullOrWhiteSpace(Project.ProjectDirectory) && !EnsureProjectDirectory(true))
+            throw new OperationCanceledException("プロジェクトの保存先がキャンセルされました。");
+
+        var source = Path.GetFullPath(sourceVideo);
+        var info = new FileInfo(source);
+        if (!info.Exists || info.Length is <= 0 or > 1024L * 1024 * 1024)
+            throw new InvalidDataException("録画ファイルが見つからないか、1GBを超えています。");
+
+        var videoFile = string.IsNullOrWhiteSpace(step.VideoFile)
+            ? Path.Combine("videos", $"step-{step.Number:000}-{Guid.NewGuid():N}.mp4").Replace('\\', '/')
+            : step.VideoFile;
+        var destination = ProjectStorageService.ResolveProjectVideo(Project.ProjectDirectory, videoFile);
+        var directory = Path.GetDirectoryName(destination)
+            ?? throw new InvalidOperationException("動画の保存先フォルダーを取得できません。");
+        Directory.CreateDirectory(directory);
+        var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.Copy(source, temporary, false);
+            File.Move(temporary, destination, true);
+            step.VideoFile = videoFile;
+            Status = "動画を差し替えました。";
+            ScheduleAutoSave();
+        }
+        catch
+        {
+            if (File.Exists(temporary))
+                File.Delete(temporary);
+            throw;
+        }
+    }
+
     private void AddStep(ManualStep step, string status)
     {
         Project.Steps.Add(step);

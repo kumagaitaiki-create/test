@@ -6,6 +6,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using System.Collections.ObjectModel;
+using ManualRecorder.Models;
 using ManualRecorder.Services;
 
 namespace ManualRecorder.Views;
@@ -29,11 +31,25 @@ public sealed partial class ScreenRecordingWindow : Window
     private bool _allowClose;
     private bool _previewShown;
     private bool _discarding;
+    private readonly bool _addToManual;
+    private readonly ObservableCollection<VideoMask> _masks = new();
+    private System.Windows.Point _maskStart;
+    private System.Windows.Shapes.Rectangle? _maskPreview;
+    private string? _editedVideoPath;
 
-    public ScreenRecordingWindow()
+    public string? RegisteredVideoPath { get; private set; }
+    public byte[] PosterPng { get; private set; } = Array.Empty<byte>();
+    public string StepDescription => StepDescriptionText.Text.Trim();
+    public string StepNote => StepNoteText.Text.Trim();
+    public string StepCaution => StepCautionText.Text.Trim();
+
+    public ScreenRecordingWindow(bool addToManual = false)
     {
+        _addToManual = addToManual;
         InitializeComponent();
         TargetBox.SelectedIndex = 0;
+        MaskList.ItemsSource = _masks;
+        MaskList.DisplayMemberPath = nameof(VideoMask.DisplayText);
         _previewTimer.Tick += PreviewTimer_Tick;
         Closed += (_, _) => _ = _recording.DisposeAsync();
     }
@@ -81,7 +97,7 @@ public sealed partial class ScreenRecordingWindow : Window
                 ScreenRecordingTargetKind.ActiveWindow,
                 picker.SelectedWindow.Handle,
                 picker.SelectedWindow.ProcessId,
-                Rectangle.Empty);
+                System.Drawing.Rectangle.Empty);
             SelectTargetButton.Content = picker.SelectedWindow.Title;
         }
         else if (item.Tag?.ToString() == "Region")
@@ -92,7 +108,7 @@ public sealed partial class ScreenRecordingWindow : Window
             var region = picker.SelectedRegion.Value;
             _target = new ScreenRecordingTarget(
                 ScreenRecordingTargetKind.Region, 0, 0,
-                new Rectangle(region.X, region.Y, region.Width, region.Height));
+                new System.Drawing.Rectangle(region.X, region.Y, region.Width, region.Height));
             SelectTargetButton.Content = $"{region.Width} × {region.Height} の範囲";
         }
     }
@@ -285,6 +301,9 @@ public sealed partial class ScreenRecordingWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         RecordingPanel.Visibility = Visibility.Collapsed;
         PreviewPanel.Visibility = Visibility.Visible;
+        SaveButton.Visibility = _addToManual ? Visibility.Collapsed : Visibility.Visible;
+        RegisterButton.Visibility = _addToManual ? Visibility.Visible : Visibility.Collapsed;
+        PosterPng = _recording.PosterPng ?? Array.Empty<byte>();
         if (_videoPath == null)
             return;
         VideoPreview.Source = new Uri(_videoPath);
@@ -359,6 +378,144 @@ public sealed partial class ScreenRecordingWindow : Window
         PreviewTimeText.Text = $"{VideoPreview.Position:hh\\:mm\\:ss} / {total:hh\\:mm\\:ss}";
     }
 
+    private void AddMask_Click(object sender, RoutedEventArgs e)
+    {
+        MessageBox.Show(this,
+            "動画上でマスキング範囲をドラッグしてください。追加後、開始・終了時刻と「動画全体」を設定できます。",
+            "マスキング", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void RemoveMask_Click(object sender, RoutedEventArgs e)
+    {
+        if (MaskList.SelectedItem is VideoMask mask)
+            _masks.Remove(mask);
+    }
+
+    private void MaskCanvas_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        _maskStart = e.GetPosition(MaskCanvas);
+        _maskPreview = new System.Windows.Shapes.Rectangle
+        {
+            Fill = System.Windows.Media.Brushes.Black,
+            Stroke = System.Windows.Media.Brushes.White,
+            StrokeThickness = 1,
+            Opacity = 0.75
+        };
+        Canvas.SetLeft(_maskPreview, _maskStart.X);
+        Canvas.SetTop(_maskPreview, _maskStart.Y);
+        MaskCanvas.Children.Add(_maskPreview);
+        MaskCanvas.CaptureMouse();
+    }
+
+    private void MaskCanvas_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (_maskPreview == null || e.LeftButton != System.Windows.Input.MouseButtonState.Pressed)
+            return;
+        var current = e.GetPosition(MaskCanvas);
+        var x = Math.Min(_maskStart.X, current.X);
+        var y = Math.Min(_maskStart.Y, current.Y);
+        var width = Math.Abs(current.X - _maskStart.X);
+        var height = Math.Abs(current.Y - _maskStart.Y);
+        Canvas.SetLeft(_maskPreview, x);
+        Canvas.SetTop(_maskPreview, y);
+        _maskPreview.Width = width;
+        _maskPreview.Height = height;
+    }
+
+    private void MaskCanvas_MouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (_maskPreview == null)
+            return;
+        MaskCanvas.ReleaseMouseCapture();
+        var canvasWidth = Math.Max(1, MaskCanvas.ActualWidth);
+        var canvasHeight = Math.Max(1, MaskCanvas.ActualHeight);
+        var x = Canvas.GetLeft(_maskPreview);
+        var y = Canvas.GetTop(_maskPreview);
+        var width = _maskPreview.Width;
+        var height = _maskPreview.Height;
+        MaskCanvas.Children.Remove(_maskPreview);
+        _maskPreview = null;
+        if (width < 4 || height < 4)
+            return;
+
+        var wholeVideo = WholeVideoMaskCheck.IsChecked == true;
+        var start = ParseTime(MaskStartText.Text);
+        var end = ParseTime(MaskEndText.Text);
+        if (!wholeVideo && end < start)
+            (start, end) = (end, start);
+        _masks.Add(new VideoMask
+        {
+            Bounds = new Rect(
+                Math.Clamp(x / canvasWidth, 0, 1),
+                Math.Clamp(y / canvasHeight, 0, 1),
+                Math.Clamp(width / canvasWidth, 0, 1),
+                Math.Clamp(height / canvasHeight, 0, 1)),
+            WholeVideo = wholeVideo,
+            StartSeconds = start,
+            EndSeconds = end
+        });
+    }
+
+    private static double ParseTime(string value)
+    {
+        if (TimeSpan.TryParse(value, out var result))
+            return result.TotalSeconds;
+        if (value.Length == 5 && value[2] == ':' &&
+            int.TryParse(value[..2], out var minutes) &&
+            int.TryParse(value.Substring(3, 2), out var seconds))
+            return minutes * 60 + seconds;
+        return 0;
+    }
+
+    private async void PreviewEdited_Click(object sender, RoutedEventArgs e)
+    {
+        await ApplyEditedVideoAsync(previewOnly: true);
+    }
+
+    private async Task ApplyEditedVideoAsync(bool previewOnly)
+    {
+        if (_videoPath == null)
+            return;
+        var destination = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Manual Recorder",
+            "RecordingTemp",
+            "masked-" + Guid.NewGuid().ToString("N") + ".mp4");
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        try
+        {
+            await Task.Run(() => new VideoMaskingService().ApplyMasks(
+                _videoPath, destination, _masks));
+            _editedVideoPath = destination;
+            VideoPreview.Stop();
+            VideoPreview.Source = new Uri(destination);
+            VideoPreview.Play();
+            if (!previewOnly)
+            {
+                RegisteredVideoPath = destination;
+                _allowClose = true;
+                DialogResult = true;
+                Close();
+            }
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "マスキング済み動画を生成できません",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async void Register_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(StepDescription))
+        {
+            MessageBox.Show(this, "操作説明を入力してください。", "手順登録",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        await ApplyEditedVideoAsync(previewOnly: false);
+    }
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         if (_videoPath == null)
@@ -426,6 +583,7 @@ public sealed partial class ScreenRecordingWindow : Window
         _discarding = true;
         try
         {
+            DeleteEditedVideo();
             await _recording.CancelAsync();
         }
         catch (Exception exception)
@@ -437,6 +595,25 @@ public sealed partial class ScreenRecordingWindow : Window
         _allowClose = true;
         DialogResult = false;
         Close();
+    }
+
+    private void DeleteEditedVideo()
+    {
+        if (string.IsNullOrWhiteSpace(_editedVideoPath))
+            return;
+        try
+        {
+            if (File.Exists(_editedVideoPath))
+                File.Delete(_editedVideoPath);
+        }
+        catch
+        {
+            // The temporary masked file remains until the application temp cleanup policy runs.
+        }
+        finally
+        {
+            _editedVideoPath = null;
+        }
     }
 
     private async void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)

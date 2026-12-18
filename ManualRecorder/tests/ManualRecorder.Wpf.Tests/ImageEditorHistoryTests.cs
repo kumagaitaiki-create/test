@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO.Compression;
 using System.IO;
 using System.Linq;
@@ -68,6 +69,43 @@ public sealed class ImageEditorHistoryTests
             Assert.Equal(255, GetPixel(editor.Image, 5, 5).R);
             Assert.True(editor.Redo());
             Assert.Equal(0, GetPixel(editor.Image, 5, 5).R);
+        });
+    }
+
+    [Fact]
+    public void VideoMask_WholeVideoAndTimeRangeApplyBlackPixels()
+    {
+        RunSta(() =>
+        {
+            using var frame = new System.Drawing.Bitmap(100, 100, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using var graphics = System.Drawing.Graphics.FromImage(frame);
+            graphics.Clear(System.Drawing.Color.White);
+            var masks = new List<VideoMask>
+            {
+                new()
+                {
+                    Bounds = new Rect(0.1, 0.2, 0.2, 0.3),
+                    WholeVideo = true
+                },
+                new()
+                {
+                    Bounds = new Rect(0.6, 0.6, 0.2, 0.2),
+                    WholeVideo = false,
+                    StartSeconds = 10,
+                    EndSeconds = 25
+                }
+            };
+
+            VideoMaskingService.ApplyMaskFrames(frame, 150_000_000, 100, 100, masks);
+            Assert.Equal(System.Drawing.Color.Black.ToArgb(), frame.GetPixel(15, 25).ToArgb());
+            Assert.Equal(System.Drawing.Color.Black.ToArgb(), frame.GetPixel(65, 65).ToArgb());
+
+            using var outsideRangeFrame = new System.Drawing.Bitmap(100, 100, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (var outsideGraphics = System.Drawing.Graphics.FromImage(outsideRangeFrame))
+                outsideGraphics.Clear(System.Drawing.Color.White);
+            VideoMaskingService.ApplyMaskFrames(outsideRangeFrame, 300_000_000, 100, 100, masks);
+            Assert.Equal(System.Drawing.Color.Black.ToArgb(), outsideRangeFrame.GetPixel(15, 25).ToArgb());
+            Assert.Equal(System.Drawing.Color.White.ToArgb(), outsideRangeFrame.GetPixel(65, 65).ToArgb());
         });
     }
 
@@ -314,7 +352,7 @@ public sealed class ImageEditorHistoryTests
 
     private static BitmapSource CreateImage() => CreateSolidImage(Colors.White);
 
-    private static BitmapSource CreateSolidImage(Color color, int width = 100, int height = 100)
+    private static BitmapSource CreateSolidImage(System.Windows.Media.Color color, int width = 100, int height = 100)
     {
         var pixels = new byte[width * height * 4];
         for (var index = 0; index < pixels.Length; index += 4)
@@ -330,11 +368,11 @@ public sealed class ImageEditorHistoryTests
         return image;
     }
 
-    private static Color GetPixel(BitmapSource image, int x, int y)
+    private static System.Windows.Media.Color GetPixel(BitmapSource image, int x, int y)
     {
         var pixels = new byte[4];
         image.CopyPixels(new Int32Rect(x, y, 1, 1), pixels, 4, 0);
-        return Color.FromArgb(pixels[3], pixels[2], pixels[1], pixels[0]);
+        return System.Windows.Media.Color.FromArgb(pixels[3], pixels[2], pixels[1], pixels[0]);
     }
 
     private static void SavePng(string path, BitmapSource image)

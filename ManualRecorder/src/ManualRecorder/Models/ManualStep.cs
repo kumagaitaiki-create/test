@@ -90,5 +90,5 @@ public sealed class ManualStep : ObservableObject
 
     [JsonIgnore]
     public string DisplayText => $"手順{Number}：{Description} " +
-        $"[{(!string.IsNullOrWhiteSpace(VideoFile) ? "動画" : !string.IsNullOrWhiteSpace(ImageFile) ? "画像" : "テキスト")}]";
+        $"[{(!string.IsNullOrWhiteSpace(VideoFile) ? "▶ 動画" : !string.IsNullOrWhiteSpace(ImageFile) ? "画像" : "テキスト")}]";
 }
