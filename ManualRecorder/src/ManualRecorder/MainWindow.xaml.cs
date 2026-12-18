@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
@@ -97,8 +100,8 @@ public sealed partial class MainWindow : Window
             return;
         }
         HotKeyStatus.Text = _viewModel.Settings.HotKey.Length == 0
-            ? "撮影ショートカット: 無効"
-            : $"撮影ショートカット: {_viewModel.Settings.HotKey} 有効";
+            ? "無効"
+            : $"{_viewModel.Settings.HotKey} 有効";
     }
 
     private void StepsListBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -306,8 +309,12 @@ public sealed partial class MainWindow : Window
         {
             try
             {
-                _viewModel.RegisterApprovedStep(preview.StepDescription, preview.StepNote,
-                    preview.StepCaution, preview.AcceptedPng);
+                if (preview.AcceptedBasePng != null)
+                {
+                    _viewModel.RegisterApprovedStep(preview.StepDescription, preview.StepNote,
+                        preview.StepCaution, preview.AcceptedBasePng, preview.AcceptedPng,
+                        preview.AcceptedImageOverlays, preview.AcceptedBaseImageIsEmptyCanvas);
+                }
             }
             catch (Exception ex)
             {
@@ -368,34 +375,63 @@ public sealed partial class MainWindow : Window
 
     private void EditImageButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_viewModel.SelectedStep == null)
+        var step = _viewModel.SelectedStep;
+        if (step == null)
         {
             MessageBox.Show("編集する手順を選択してください。");
             return;
         }
-        if (string.IsNullOrWhiteSpace(_viewModel.SelectedStep.ImageFile))
-        {
-            MessageBox.Show(this, "この手順には画像がありません。画像付き手順として追加するには撮影してください。",
-                "画像の再編集", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
         try
         {
-            var path = ProjectStorageService.ResolveProjectImage(
-                _viewModel.Project.ProjectDirectory, _viewModel.SelectedStep.ImageFile);
-            var source = BitmapImageFileLoader.LoadFromFile(path);
+            BitmapSource? source = null;
+            var imageOverlays = new List<EditableAnnotation>();
+            if (!string.IsNullOrWhiteSpace(step.ImageFile))
+            {
+                var sourceFile = string.IsNullOrWhiteSpace(step.BaseImageFile)
+                    ? step.ImageFile
+                    : step.BaseImageFile;
+                var path = ProjectStorageService.ResolveProjectImage(
+                    _viewModel.Project.ProjectDirectory, sourceFile);
+                source = BitmapImageFileLoader.LoadFromFile(path);
+                long overlayPixels = 0;
+                foreach (var overlay in step.ImageOverlays.OrderBy(item => item.ZOrder))
+                {
+                    var overlayPath = ProjectStorageService.ResolveProjectImage(
+                        _viewModel.Project.ProjectDirectory, overlay.ImageFile);
+                    var overlayImage = BitmapImageFileLoader.LoadFromFile(overlayPath);
+                    overlayPixels += (long)overlayImage.PixelWidth * overlayImage.PixelHeight;
+                    if (overlayPixels > 32_000_000)
+                        throw new InvalidDataException("挿入画像の合計サイズが上限を超えています。");
+                    imageOverlays.Add(new EditableAnnotation
+                    {
+                        Kind = AnnotationKind.Image,
+                        ImageFile = overlay.ImageFile,
+                        ImageSource = overlayImage,
+                        X = overlay.X,
+                        Y = overlay.Y,
+                        Width = overlay.Width,
+                        Height = overlay.Height
+                    });
+                }
+            }
             var preview = new PreviewWindow(source, _viewModel.Settings.SensitiveConfirmationEnabled, true,
-                _viewModel.Settings.RecordingMode == RecordingMode.Simple);
-            preview.SetExistingText(_viewModel.SelectedStep.Description,
-                _viewModel.SelectedStep.Note, _viewModel.SelectedStep.Caution);
+                _viewModel.Settings.RecordingMode == RecordingMode.Simple, imageOverlays,
+                step.BaseImageIsEmptyCanvas);
+            preview.SetExistingText(step.Description, step.Note, step.Caution);
             preview.Owner = this;
             if (preview.ShowDialog() == true && preview.AcceptedPng != null)
             {
-                _viewModel.ReplaceApprovedImage(_viewModel.SelectedStep, preview.AcceptedPng);
-                _viewModel.SelectedStep.Description = preview.StepDescription;
-                _viewModel.SelectedStep.Note = preview.StepNote;
-                _viewModel.SelectedStep.Caution = preview.StepCaution;
+                if (preview.AcceptedBasePng == null)
+                    throw new InvalidOperationException("編集画像を作成できませんでした。");
+                _viewModel.ReplaceApprovedImage(step, preview.AcceptedBasePng, preview.AcceptedPng,
+                    preview.AcceptedImageOverlays, preview.AcceptedBaseImageIsEmptyCanvas);
+                step.Description = preview.StepDescription;
+                step.Note = preview.StepNote;
+                step.Caution = preview.StepCaution;
             }
+        }
+        catch (OperationCanceledException)
+        {
         }
         catch (Exception ex)
         {

@@ -59,20 +59,26 @@ public sealed partial class PreviewWindow : Window
     private double _displayScale = 1;
 
     public byte[]? AcceptedPng { get; private set; }
+    public byte[]? AcceptedBasePng { get; private set; }
+    public bool AcceptedBaseImageIsEmptyCanvas { get; private set; }
+    public IReadOnlyList<ImageOverlayPayload> AcceptedImageOverlays { get; private set; } =
+        Array.Empty<ImageOverlayPayload>();
     public bool RetakeRequested { get; private set; }
     public string StepDescription => DescriptionBox.Text.Trim();
     public string StepNote => NoteBox.Text.Trim();
     public string StepCaution => CautionBox.Text.Trim();
 
     public PreviewWindow(
-        BitmapSource image,
+        BitmapSource? image,
         bool sensitiveConfirmation,
         bool isReplacement,
-        bool simpleMode = false)
+        bool simpleMode = false,
+        IEnumerable<EditableAnnotation>? imageOverlays = null,
+        bool baseImageIsEmptyCanvas = false)
     {
         InitializeComponent();
         Owner = Application.Current.MainWindow;
-        _editor = new ImageEditorService(image);
+        _editor = new ImageEditorService(image, imageOverlays, baseImageIsEmptyCanvas);
         _sensitiveConfirmation = sensitiveConfirmation;
         EditToolsExpander.IsExpanded = !simpleMode;
         if (simpleMode)
@@ -171,6 +177,25 @@ public sealed partial class PreviewWindow : Window
                 Canvas.SetLeft(visual, _imageLeft + annotation.X / _scaleX);
                 Canvas.SetTop(visual, _imageTop + annotation.Y / _scaleY);
                 break;
+            case AnnotationKind.Image when annotation.ImageSource != null:
+                visual = new Border
+                {
+                    Child = new Image
+                    {
+                        Source = annotation.ImageSource,
+                        Stretch = Stretch.Fill
+                    },
+                    Width = annotation.Width / _scaleX,
+                    Height = annotation.Height / _scaleY,
+                    BorderBrush = _selectedId == annotation.Id ? Brushes.DodgerBlue : Brushes.Transparent,
+                    BorderThickness = _selectedId == annotation.Id ? new Thickness(2) : new Thickness(0),
+                    Cursor = Cursors.SizeAll,
+                    Tag = annotation.Id,
+                    IsHitTestVisible = IsObjectSelectionMode
+                };
+                Canvas.SetLeft(visual, _imageLeft + annotation.X / _scaleX);
+                Canvas.SetTop(visual, _imageTop + annotation.Y / _scaleY);
+                break;
             case AnnotationKind.Rectangle:
                 visual = new Rectangle
                 {
@@ -227,6 +252,14 @@ public sealed partial class PreviewWindow : Window
                 border.Height = annotation.Height / _scaleY;
                 text.Text = annotation.Text;
                 text.FontSize = annotation.FontSize * _displayScale;
+                break;
+            case AnnotationKind.Image when visual is Border layer:
+                Canvas.SetLeft(layer, _imageLeft + annotation.X / _scaleX);
+                Canvas.SetTop(layer, _imageTop + annotation.Y / _scaleY);
+                layer.Width = annotation.Width / _scaleX;
+                layer.Height = annotation.Height / _scaleY;
+                layer.BorderBrush = _selectedId == annotation.Id ? Brushes.DodgerBlue : Brushes.Transparent;
+                layer.BorderThickness = _selectedId == annotation.Id ? new Thickness(2) : new Thickness(0);
                 break;
             case AnnotationKind.Rectangle when visual is Rectangle rectangle:
                 Canvas.SetLeft(rectangle, _imageLeft + annotation.X / _scaleX);
@@ -491,6 +524,10 @@ public sealed partial class PreviewWindow : Window
         _selectedId = id;
         UpdateSelectionOverlay();
         DeleteAnnotationButton.IsEnabled = id.HasValue;
+        var imageSelected = id.HasValue &&
+            _editor.Annotations.Any(item => item.Id == id.Value && item.Kind == AnnotationKind.Image);
+        BringForwardButton.IsEnabled = imageSelected;
+        SendBackwardButton.IsEnabled = imageSelected;
     }
 
     private void UpdateSelectionOverlay()
@@ -505,6 +542,12 @@ public sealed partial class PreviewWindow : Window
             if (pair.Value is Border border)
             {
                 border.BorderBrush = _selectedId == pair.Key ? Brushes.DodgerBlue : Brushes.Red;
+                if (_editor.Annotations.FirstOrDefault(item => item.Id == pair.Key)?.Kind == AnnotationKind.Image)
+                {
+                    border.BorderThickness = _selectedId == pair.Key
+                        ? new Thickness(2)
+                        : new Thickness(0);
+                }
             }
             else if (pair.Value is Rectangle rectangle)
             {
@@ -525,7 +568,7 @@ public sealed partial class PreviewWindow : Window
             _selectedId = null;
             return;
         }
-        if (annotation.Kind is AnnotationKind.Text or AnnotationKind.Rectangle)
+        if (annotation.Kind is AnnotationKind.Text or AnnotationKind.Rectangle or AnnotationKind.Image)
         {
             AddResizeHandle(annotation.Id, HandlePosition.TopLeft);
             AddResizeHandle(annotation.Id, HandlePosition.TopRight);
@@ -681,6 +724,7 @@ public sealed partial class PreviewWindow : Window
             var resized = FindAnnotation(_resizingAnnotationId.Value);
             var description = resized.Kind switch
             {
+                AnnotationKind.Image => "挿入画像のサイズを変更",
                 AnnotationKind.Text when _resizeHandle is HandlePosition.TopCenter or HandlePosition.BottomCenter =>
                     "文字ボックスの高さを変更",
                 AnnotationKind.Text when _resizeHandle is HandlePosition.LeftCenter or HandlePosition.RightCenter =>
@@ -749,6 +793,49 @@ public sealed partial class PreviewWindow : Window
         }
         _editor.DeleteAnnotation(_selectedId.Value);
         SelectAnnotation(null);
+        Redraw();
+    }
+
+    private void InsertImageButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "挿入する画像を選択",
+            Filter = "画像ファイル (*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff)|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff",
+            Multiselect = false
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+        try
+        {
+            var file = new FileInfo(dialog.FileName);
+            if (file.Length is <= 0 or > 20 * 1024 * 1024)
+                throw new InvalidDataException("挿入画像は20MB以下のファイルを選択してください。");
+            var source = BitmapImageFileLoader.LoadFromFile(dialog.FileName);
+            var overlay = _editor.AddImageOverlay(source, dialog.FileName);
+            SelectAnnotation(overlay.Id);
+            Redraw();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "画像を挿入できません",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void BringForwardButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedId == null)
+            return;
+        _editor.ReorderImageOverlay(_selectedId.Value, bringForward: true);
+        Redraw();
+    }
+
+    private void SendBackwardButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedId == null)
+            return;
+        _editor.ReorderImageOverlay(_selectedId.Value, bringForward: false);
         Redraw();
     }
 
@@ -935,7 +1022,7 @@ public sealed partial class PreviewWindow : Window
         }
         EditModeHint.Text = SelectedEditMode switch
         {
-            "選択" => "選択：注釈をクリックして移動、サイズ変更、削除できます。",
+            "選択" => "選択：画像をクリックして移動、サイズ変更、重なり順の変更、削除ができます。",
             "マスキング" => "マスキング：隠したい情報をドラッグして黒く塗ります。",
             "赤枠" => "赤枠：強調したい範囲をドラッグします。",
             "矢印" => "矢印：始点から終点へドラッグして描きます。",
@@ -968,6 +1055,12 @@ public sealed partial class PreviewWindow : Window
 
     private void AcceptButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!_editor.HasImageContent)
+        {
+            MessageBox.Show(this, "この手順には画像がありません。画像を挿入してください。",
+                "画像の確認", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
         if (string.IsNullOrWhiteSpace(StepDescription) ||
             StepDescription == "この画面で行う操作を入力してください")
         {
@@ -983,6 +1076,9 @@ public sealed partial class PreviewWindow : Window
             return;
         }
         AcceptedPng = _editor.ToPng();
+        AcceptedBasePng = _editor.ToBasePng();
+        AcceptedBaseImageIsEmptyCanvas = _editor.BaseImageIsEmptyCanvas;
+        AcceptedImageOverlays = _editor.ExportImageOverlays();
         DialogResult = true;
     }
 }

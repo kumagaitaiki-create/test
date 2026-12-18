@@ -14,14 +14,28 @@ namespace ManualRecorder.Services;
 public sealed class EditorSnapshot
 {
     internal BitmapSource Image { get; }
+    internal bool IsEmptyCanvas { get; }
     internal List<EditableAnnotation> Annotations { get; }
 
-    internal EditorSnapshot(BitmapSource image, IEnumerable<EditableAnnotation> annotations)
+    internal EditorSnapshot(
+        BitmapSource image,
+        bool isEmptyCanvas,
+        IEnumerable<EditableAnnotation> annotations)
     {
         Image = image;
+        IsEmptyCanvas = isEmptyCanvas;
         Annotations = annotations.Select(item => item.Copy()).ToList();
     }
 }
+
+public sealed record ImageOverlayPayload(
+    byte[] Png,
+    string ExistingFile,
+    double X,
+    double Y,
+    double Width,
+    double Height,
+    int ZOrder);
 
 public sealed class ImageEditorService
 {
@@ -33,14 +47,19 @@ public sealed class ImageEditorService
 
     private const int MaximumHistoryEntries = 50;
     private const long MaximumHistoryImageBytes = 256L * 1024 * 1024;
+    private const long MaximumOverlayPixelCount = 32_000_000;
     private const double MinimumFontSize = 14;
     private sealed record HistoryEntry(EditorSnapshot State, string Description);
     private readonly LinkedList<HistoryEntry> _undo = new();
     private readonly LinkedList<HistoryEntry> _redo = new();
     private BitmapSource _image;
+    private readonly bool _hasOriginalImage;
+    private bool _emptyCanvas;
 
     public BitmapSource Image => _image;
     public List<EditableAnnotation> Annotations { get; private set; } = new();
+    public bool HasImageContent => _hasOriginalImage || Annotations.Any(item => item.Kind == AnnotationKind.Image);
+    public bool BaseImageIsEmptyCanvas => !_hasOriginalImage;
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
     public string? NextUndoDescription { get; private set; }
@@ -48,9 +67,87 @@ public sealed class ImageEditorService
 
     public event EventHandler? HistoryChanged;
 
-    public ImageEditorService(BitmapSource image)
+    public ImageEditorService(
+        BitmapSource? image,
+        IEnumerable<EditableAnnotation>? imageOverlays = null,
+        bool baseImageIsEmptyCanvas = false)
     {
-        _image = ConvertToPbgra32(image);
+        _hasOriginalImage = image != null && !baseImageIsEmptyCanvas;
+        _emptyCanvas = image == null;
+        _image = ConvertToPbgra32(image ?? CreateTransparentImage(1, 1));
+        if (imageOverlays != null)
+        {
+            Annotations.AddRange(imageOverlays
+                .Where(item => item.Kind == AnnotationKind.Image && item.ImageSource != null)
+                .Select(item => item.Copy()));
+        }
+    }
+
+    public EditableAnnotation AddImageOverlay(BitmapSource source, string imageFile = "")
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (source.PixelWidth is < 1 or > 12_000 ||
+            source.PixelHeight is < 1 or > 12_000 ||
+            (long)source.PixelWidth * source.PixelHeight > 16_000_000)
+        {
+            throw new InvalidDataException("挿入画像のサイズが上限を超えています。");
+        }
+        var existingOverlayPixels = Annotations
+            .Where(item => item.Kind == AnnotationKind.Image && item.ImageSource != null)
+            .Sum(item => (long)item.ImageSource!.PixelWidth * item.ImageSource.PixelHeight);
+        if (existingOverlayPixels + (long)source.PixelWidth * source.PixelHeight > MaximumOverlayPixelCount)
+            throw new InvalidDataException("挿入画像の合計サイズが上限を超えています。");
+        var image = ConvertToPbgra32(source);
+        var before = CaptureSnapshot();
+        var fillsCanvas = _emptyCanvas ||
+                          (!_hasOriginalImage && Annotations.All(item => item.Kind != AnnotationKind.Image));
+        if (fillsCanvas)
+        {
+            _image = CreateTransparentImage(image.PixelWidth, image.PixelHeight);
+            _emptyCanvas = false;
+        }
+        var scale = fillsCanvas
+            ? 1
+            : Math.Min(1, Math.Min(
+                Image.PixelWidth * 0.5 / image.PixelWidth,
+                Image.PixelHeight * 0.5 / image.PixelHeight));
+        var width = Math.Max(1, image.PixelWidth * scale);
+        var height = Math.Max(1, image.PixelHeight * scale);
+        var annotation = new EditableAnnotation
+        {
+            Kind = AnnotationKind.Image,
+            ImageSource = image,
+            ImageFile = imageFile,
+            X = fillsCanvas ? 0 : (Image.PixelWidth - width) / 2,
+            Y = fillsCanvas ? 0 : (Image.PixelHeight - height) / 2,
+            Width = fillsCanvas ? Image.PixelWidth : width,
+            Height = fillsCanvas ? Image.PixelHeight : height
+        };
+        Annotations.Add(annotation);
+        CommitChange(before, "画像を挿入");
+        return annotation;
+    }
+
+    public void ReorderImageOverlay(Guid id, bool bringForward)
+    {
+        var item = GetAnnotation(id);
+        if (item.Kind != AnnotationKind.Image)
+            throw new InvalidOperationException("画像レイヤーではありません。");
+        var currentIndex = Annotations.IndexOf(item);
+        var imageIndices = Annotations
+            .Select((annotation, index) => (annotation, index))
+            .Where(pair => pair.annotation.Kind == AnnotationKind.Image)
+            .Select(pair => pair.index)
+            .ToArray();
+        var layerIndex = Array.IndexOf(imageIndices, currentIndex);
+        var targetLayerIndex = layerIndex + (bringForward ? 1 : -1);
+        if (targetLayerIndex < 0 || targetLayerIndex >= imageIndices.Length)
+            return;
+        var before = CaptureSnapshot();
+        var otherIndex = imageIndices[targetLayerIndex];
+        Annotations.RemoveAt(currentIndex);
+        Annotations.Insert(otherIndex, item);
+        CommitChange(before, bringForward ? "画像を前面へ移動" : "画像を背面へ移動");
     }
 
     public EditableAnnotation AddRectangle(Int32Rect area)
@@ -121,6 +218,8 @@ public sealed class ImageEditorService
         writable.WritePixels(rect, pixels, rect.Width * 4, 0);
         writable.Freeze();
         _image = writable;
+        foreach (var overlay in Annotations.Where(item => item.Kind == AnnotationKind.Image))
+            MaskOverlay(overlay, rect);
         CommitChange(before, "機密情報をマスキング");
     }
 
@@ -146,6 +245,37 @@ public sealed class ImageEditorService
                     item.Y = Math.Clamp(item.Y - rect.Y, 0, Image.PixelHeight - 1);
                     item.Width = Math.Min(item.Width, Image.PixelWidth - item.X);
                     item.Height = Math.Min(item.Height, Image.PixelHeight - item.Y);
+                    break;
+                case AnnotationKind.Image:
+                    var imageLeft = Math.Max(item.X, rect.X);
+                    var imageTop = Math.Max(item.Y, rect.Y);
+                    var imageRight = Math.Min(item.X + item.Width, rect.X + rect.Width);
+                    var imageBottom = Math.Min(item.Y + item.Height, rect.Y + rect.Height);
+                    if (imageRight <= imageLeft || imageBottom <= imageTop ||
+                        item.ImageSource == null)
+                    {
+                        Annotations.RemoveAt(index);
+                        continue;
+                    }
+                    var sourceRect = new Int32Rect(
+                        (int)Math.Floor((imageLeft - item.X) / item.Width * item.ImageSource.PixelWidth),
+                        (int)Math.Floor((imageTop - item.Y) / item.Height * item.ImageSource.PixelHeight),
+                        1,
+                        1);
+                    var sourceRight = (int)Math.Ceiling(
+                        (imageRight - item.X) / item.Width * item.ImageSource.PixelWidth);
+                    var sourceBottom = (int)Math.Ceiling(
+                        (imageBottom - item.Y) / item.Height * item.ImageSource.PixelHeight);
+                    sourceRect.Width = Math.Clamp(sourceRight - sourceRect.X, 1,
+                        item.ImageSource.PixelWidth - sourceRect.X);
+                    sourceRect.Height = Math.Clamp(sourceBottom - sourceRect.Y, 1,
+                        item.ImageSource.PixelHeight - sourceRect.Y);
+                    item.ImageSource = ConvertToPbgra32(new CroppedBitmap(item.ImageSource, sourceRect));
+                    item.ImageFile = "";
+                    item.X = imageLeft - rect.X;
+                    item.Y = imageTop - rect.Y;
+                    item.Width = imageRight - imageLeft;
+                    item.Height = imageBottom - imageTop;
                     break;
                 case AnnotationKind.Rectangle:
                     var left = Math.Max(item.X, rect.X);
@@ -182,6 +312,7 @@ public sealed class ImageEditorService
         {
             case AnnotationKind.Text:
             case AnnotationKind.Rectangle:
+            case AnnotationKind.Image:
                 item.X = Math.Clamp(item.X + delta.X, 0, Math.Max(0, Image.PixelWidth - item.Width));
                 item.Y = Math.Clamp(item.Y + delta.Y, 0, Math.Max(0, Image.PixelHeight - item.Height));
                 break;
@@ -235,9 +366,9 @@ public sealed class ImageEditorService
     public void ResizeRectangle(Guid id, Rect bounds)
     {
         var item = GetAnnotation(id);
-        if (item.Kind != AnnotationKind.Rectangle)
+        if (item.Kind is not (AnnotationKind.Rectangle or AnnotationKind.Image))
         {
-            throw new InvalidOperationException("赤枠注釈ではありません。");
+            throw new InvalidOperationException("サイズ変更できる画像または赤枠ではありません。");
         }
         item.X = Math.Clamp(bounds.X, 0, Math.Max(0, Image.PixelWidth - 1));
         item.Y = Math.Clamp(bounds.Y, 0, Math.Max(0, Image.PixelHeight - 1));
@@ -289,11 +420,12 @@ public sealed class ImageEditorService
         {
             AnnotationKind.Text => "文字を削除",
             AnnotationKind.Arrow => "矢印を削除",
+            AnnotationKind.Image => "挿入画像を削除",
             _ => "赤枠を削除"
         });
     }
 
-    public EditorSnapshot CaptureSnapshot() => new(_image, Annotations);
+    public EditorSnapshot CaptureSnapshot() => new(_image, _emptyCanvas, Annotations);
 
     public void CommitChange(EditorSnapshot before, string description)
     {
@@ -344,7 +476,31 @@ public sealed class ImageEditorService
         RaiseHistoryChanged();
     }
 
-    public byte[] ToPng()
+    public byte[] ToPng() => RenderToPng(includeImageOverlays: true);
+
+    public byte[] ToBasePng() => RenderToPng(includeImageOverlays: false);
+
+    public IReadOnlyList<EditableAnnotation> GetImageOverlays() =>
+        Annotations.Where(item => item.Kind == AnnotationKind.Image)
+            .Select(item => item.Copy())
+            .ToArray();
+
+    public IReadOnlyList<ImageOverlayPayload> ExportImageOverlays()
+    {
+        return Annotations
+            .Where(item => item.Kind == AnnotationKind.Image && item.ImageSource != null)
+            .Select((item, index) => new ImageOverlayPayload(
+                EncodePng(item.ImageSource!),
+                Path.IsPathRooted(item.ImageFile) ? "" : item.ImageFile,
+                item.X,
+                item.Y,
+                item.Width,
+                item.Height,
+                index))
+            .ToArray();
+    }
+
+    private byte[] RenderToPng(bool includeImageOverlays)
     {
         var visual = new DrawingVisual();
         using (var context = visual.RenderOpen())
@@ -352,6 +508,8 @@ public sealed class ImageEditorService
             context.DrawImage(Image, new Rect(0, 0, Image.PixelWidth, Image.PixelHeight));
             foreach (var annotation in Annotations)
             {
+                if (!includeImageOverlays && annotation.Kind == AnnotationKind.Image)
+                    continue;
                 DrawAnnotation(context, annotation);
             }
         }
@@ -359,8 +517,13 @@ public sealed class ImageEditorService
             Image.PixelWidth, Image.PixelHeight, 96, 96, PixelFormats.Pbgra32);
         flattened.Render(visual);
         flattened.Freeze();
+        return EncodePng(flattened);
+    }
+
+    private static byte[] EncodePng(BitmapSource source)
+    {
         var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(flattened));
+        encoder.Frames.Add(BitmapFrame.Create(source));
         using var stream = new MemoryStream();
         encoder.Save(stream);
         return stream.ToArray();
@@ -426,6 +589,10 @@ public sealed class ImageEditorService
                     new Rect(annotation.X, annotation.Y, annotation.Width, annotation.Height));
                 context.DrawText(formatted, new Point(annotation.X + 5, annotation.Y + 3));
                 break;
+            case AnnotationKind.Image when annotation.ImageSource != null:
+                context.DrawImage(annotation.ImageSource,
+                    new Rect(annotation.X, annotation.Y, annotation.Width, annotation.Height));
+                break;
         }
     }
 
@@ -436,6 +603,7 @@ public sealed class ImageEditorService
     private void Restore(EditorSnapshot state)
     {
         _image = state.Image;
+        _emptyCanvas = state.IsEmptyCanvas;
         Annotations = state.Annotations.Select(item => item.Copy()).ToList();
     }
 
@@ -524,6 +692,50 @@ public sealed class ImageEditorService
         var converted = new FormatConvertedBitmap(source, PixelFormats.Pbgra32, null, 0);
         converted.Freeze();
         return converted;
+    }
+
+    private static void MaskOverlay(EditableAnnotation overlay, Int32Rect area)
+    {
+        if (overlay.ImageSource == null)
+            return;
+        var left = Math.Max(overlay.X, area.X);
+        var top = Math.Max(overlay.Y, area.Y);
+        var right = Math.Min(overlay.X + overlay.Width, area.X + area.Width);
+        var bottom = Math.Min(overlay.Y + overlay.Height, area.Y + area.Height);
+        if (right <= left || bottom <= top)
+            return;
+        var imageLeft = Math.Clamp((int)Math.Floor(
+            (left - overlay.X) / overlay.Width * overlay.ImageSource.PixelWidth),
+            0, overlay.ImageSource.PixelWidth - 1);
+        var imageTop = Math.Clamp((int)Math.Floor(
+            (top - overlay.Y) / overlay.Height * overlay.ImageSource.PixelHeight),
+            0, overlay.ImageSource.PixelHeight - 1);
+        var imageRight = Math.Clamp((int)Math.Ceiling(
+            (right - overlay.X) / overlay.Width * overlay.ImageSource.PixelWidth),
+            imageLeft + 1, overlay.ImageSource.PixelWidth);
+        var imageBottom = Math.Clamp((int)Math.Ceiling(
+            (bottom - overlay.Y) / overlay.Height * overlay.ImageSource.PixelHeight),
+            imageTop + 1, overlay.ImageSource.PixelHeight);
+        var mask = new Int32Rect(imageLeft, imageTop, imageRight - imageLeft, imageBottom - imageTop);
+        var pixels = new byte[checked(mask.Width * mask.Height * 4)];
+        for (var index = 0; index < pixels.Length; index += 4)
+        {
+            pixels[index + 3] = 255;
+        }
+        var writable = new WriteableBitmap(overlay.ImageSource);
+        writable.WritePixels(mask, pixels, mask.Width * 4, 0);
+        writable.Freeze();
+        overlay.ImageSource = writable;
+        overlay.ImageFile = "";
+    }
+
+    private static BitmapSource CreateTransparentImage(int width, int height)
+    {
+        var pixels = new byte[checked(width * height * 4)];
+        var image = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null,
+            pixels, width * 4);
+        image.Freeze();
+        return image;
     }
 
     public static BitmapSource FromPng(byte[] png)

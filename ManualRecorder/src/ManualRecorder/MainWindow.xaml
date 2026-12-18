@@ -22,7 +22,7 @@
           <WrapPanel>
             <Button Content="新規作成" Command="{Binding NewCommand}" ToolTip="新しいマニュアルを作成します"/>
             <Button Content="既存を開く" Command="{Binding OpenCommand}" ToolTip="保存済みマニュアルを開きます"/>
-            <Button Content="保存" Command="{Binding SaveCommand}" ToolTip="現在のマニュアルを保存します"/>
+            <Button Content="上書き保存" Command="{Binding SaveCommand}" ToolTip="現在のマニュアルを保存します"/>
             <Button Content="名前を付けて保存" Command="{Binding SaveAsCommand}"/>
           </WrapPanel>
         </StackPanel>
@@ -97,7 +97,7 @@
         <TextBlock DockPanel.Dock="Top" Text="手順一覧" FontSize="15" FontWeight="Bold" Margin="0,0,0,6"/>
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,6,0,0">
           <Button Content="説明を編集" Click="EditStepButton_Click"/>
-          <Button Content="画像を再編集" Click="EditImageButton_Click"/>
+          <Button Content="画像編集・挿入" Click="EditImageButton_Click"/>
           <Button Content="複製" Command="{Binding DuplicateCommand}"/>
           <Button Content="削除" Command="{Binding DeleteCommand}"/>
           <Button Content="↑" Command="{Binding MoveUpCommand}"/>

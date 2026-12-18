@@ -11,6 +11,7 @@ WPF/.NET 8による、ユーザー操作時だけスクリーンショットを�
 - Windows Media Foundation（MP4/H.264映像録画、Windows標準コンポーネント）
 - Windows.Media.Ocr（Windowsの言語パックを使うローカルOCR）
 - JSON + プロジェクト単位のPNGファイル
+- 画像編集画面からPNG/JPEG等を挿入し、複数レイヤーの位置・サイズ・重なり順をプロジェクト内に保存できます。Word出力では合成画像を1枚として配置します。
 - PyInstallerではなく.NET自己完結型発行
 - Inno Setupによるユーザー単位インストール
 - GitHub Actions Windowsランナーによるビルド

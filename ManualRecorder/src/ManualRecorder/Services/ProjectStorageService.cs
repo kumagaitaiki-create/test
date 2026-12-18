@@ -29,6 +29,12 @@ public sealed class ProjectStorageService
         Directory.CreateDirectory(directory);
         project.ProjectDirectory = directory;
         project.Renumber();
+        foreach (var step in project.Steps)
+        {
+            ValidateImageReference(directory, step.ImageFile, optional: true);
+            ValidateImageReference(directory, step.BaseImageFile, optional: true);
+            ValidateOverlays(directory, step.ImageOverlays);
+        }
         project.UpdatedAt = DateTimeOffset.Now;
         var temp = Path.Combine(directory, "." + Guid.NewGuid().ToString("N") + ".tmp");
         try
@@ -69,19 +75,9 @@ public sealed class ProjectStorageService
             {
                 throw new InvalidDataException("手順の文字数が上限を超えています。");
             }
-            if (!string.IsNullOrWhiteSpace(step.ImageFile))
-            {
-                var imagePath = ResolveProjectImage(project.ProjectDirectory, step.ImageFile);
-                if (!File.Exists(imagePath))
-                {
-                    throw new InvalidDataException("手順画像が見つかりません。");
-                }
-                var imageInfo = new FileInfo(imagePath);
-                if (imageInfo.Length > 20 * 1024 * 1024)
-                {
-                    throw new InvalidDataException("手順画像が大きすぎます。");
-                }
-            }
+            ValidateImageReference(project.ProjectDirectory, step.ImageFile, optional: true);
+            ValidateImageReference(project.ProjectDirectory, step.BaseImageFile, optional: true);
+            ValidateOverlays(project.ProjectDirectory, step.ImageOverlays);
         }
         project.Renumber();
         return project;
@@ -98,19 +94,53 @@ public sealed class ProjectStorageService
         return full;
     }
 
+    private static void ValidateImageReference(string projectDirectory, string imageFile, bool optional)
+    {
+        if (string.IsNullOrWhiteSpace(imageFile))
+        {
+            if (optional)
+                return;
+            throw new InvalidDataException("画像ファイルが指定されていません。");
+        }
+        var imagePath = ResolveProjectImage(projectDirectory, imageFile);
+        if (!File.Exists(imagePath))
+            throw new InvalidDataException("手順画像が見つかりません。");
+        if (new FileInfo(imagePath).Length > 20 * 1024 * 1024)
+            throw new InvalidDataException("手順画像が大きすぎます。");
+    }
+
+    private static void ValidateOverlays(string projectDirectory, IReadOnlyList<ManualImageOverlay>? overlays)
+    {
+        if (overlays == null || overlays.Count > 10)
+            throw new InvalidDataException("挿入画像の数が上限を超えています。");
+        var zOrders = new HashSet<int>();
+        foreach (var overlay in overlays)
+        {
+            ValidateImageReference(projectDirectory, overlay.ImageFile, optional: false);
+            if (!double.IsFinite(overlay.X) || !double.IsFinite(overlay.Y) ||
+                !double.IsFinite(overlay.Width) || !double.IsFinite(overlay.Height) ||
+                overlay.X < 0 || overlay.Y < 0 || overlay.Width <= 0 || overlay.Height <= 0 ||
+                overlay.ZOrder < 0 || !zOrders.Add(overlay.ZOrder))
+            {
+                throw new InvalidDataException("挿入画像の配置情報が不正です。");
+            }
+        }
+    }
+
     public static void DeleteProjectArtifacts(ManualProject project)
     {
         if (string.IsNullOrWhiteSpace(project.ProjectDirectory))
         {
             return;
         }
-        foreach (var step in project.Steps)
+        var imageFiles = project.Steps
+            .SelectMany(step => new[] { step.ImageFile, step.BaseImageFile }
+                .Concat(step.ImageOverlays?.Select(overlay => overlay.ImageFile) ?? Array.Empty<string>()))
+            .Where(file => !string.IsNullOrWhiteSpace(file))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach (var imageFile in imageFiles)
         {
-            if (string.IsNullOrWhiteSpace(step.ImageFile))
-            {
-                continue;
-            }
-            var imagePath = ResolveProjectImage(project.ProjectDirectory, step.ImageFile);
+            var imagePath = ResolveProjectImage(project.ProjectDirectory, imageFile);
             if (File.Exists(imagePath))
             {
                 File.Delete(imagePath);

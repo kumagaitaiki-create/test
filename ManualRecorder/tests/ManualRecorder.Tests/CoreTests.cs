@@ -92,6 +92,87 @@ public sealed class CoreTests
     }
 
     [Fact]
+    public void Project_SaveAndLoadPreservesImageOverlayGeometryAndOrder()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "manual-recorder-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(directory, "images", "layers"));
+        try
+        {
+            foreach (var file in new[]
+                     {
+                         "images/step.png",
+                         "images/step-base.png",
+                         "images/layers/overlay-a.png",
+                         "images/layers/overlay-b.png"
+                     })
+            {
+                File.WriteAllBytes(Path.Combine(directory, file.Replace('/', Path.DirectorySeparatorChar)),
+                    new byte[] { 137, 80, 78, 71 });
+            }
+            var project = new ManualProject
+            {
+                Title = "画像レイヤー",
+                ProjectDirectory = directory,
+                SaveDestination = Path.Combine(directory, "overlay.json")
+            };
+            project.Steps.Add(new ManualStep
+            {
+                Description = "重ね合わせを編集",
+                ImageFile = "images/step.png",
+                BaseImageFile = "images/step-base.png",
+                BaseImageIsEmptyCanvas = true,
+                ImageOverlays =
+                [
+                    new ManualImageOverlay
+                    {
+                        ImageFile = "images/layers/overlay-b.png",
+                        X = 12.5,
+                        Y = 20,
+                        Width = 80,
+                        Height = 45,
+                        ZOrder = 0
+                    },
+                    new ManualImageOverlay
+                    {
+                        ImageFile = "images/layers/overlay-a.png",
+                        X = 30,
+                        Y = 40,
+                        Width = 60,
+                        Height = 50,
+                        ZOrder = 1
+                    }
+                ]
+            });
+
+            var storage = new ProjectStorageService();
+            storage.Save(project, project.SaveDestination);
+            var loaded = storage.Load(project.SaveDestination);
+
+            Assert.Equal("images/step-base.png", loaded.Steps[0].BaseImageFile);
+            Assert.True(loaded.Steps[0].BaseImageIsEmptyCanvas);
+            Assert.Collection(loaded.Steps[0].ImageOverlays,
+                first =>
+                {
+                    Assert.Equal("images/layers/overlay-b.png", first.ImageFile);
+                    Assert.Equal(12.5, first.X);
+                    Assert.Equal(80, first.Width);
+                    Assert.Equal(0, first.ZOrder);
+                },
+                second =>
+                {
+                    Assert.Equal("images/layers/overlay-a.png", second.ImageFile);
+                    Assert.Equal(30, second.X);
+                    Assert.Equal(50, second.Height);
+                    Assert.Equal(1, second.ZOrder);
+                });
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [Fact]
     public void Project_SaveRejectsEmptyTitle()
     {
         var project = new ManualProject();

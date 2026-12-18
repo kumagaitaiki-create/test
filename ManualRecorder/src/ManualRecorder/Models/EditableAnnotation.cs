@@ -1,5 +1,7 @@
 using System;
+using System.Text.Json.Serialization;
 using System.Windows;
+using System.Windows.Media.Imaging;
 
 namespace ManualRecorder.Models;
 
@@ -7,7 +9,8 @@ public enum AnnotationKind
 {
     Rectangle,
     Arrow,
-    Text
+    Text,
+    Image
 }
 
 public sealed class EditableAnnotation
@@ -22,6 +25,10 @@ public sealed class EditableAnnotation
     public double FontSize { get; set; }
     public Point Start { get; set; }
     public Point End { get; set; }
+    [JsonIgnore]
+    public BitmapSource? ImageSource { get; set; }
+    [JsonIgnore]
+    public string ImageFile { get; set; } = "";
 
     public EditableAnnotation Copy() => new()
     {
@@ -34,6 +41,8 @@ public sealed class EditableAnnotation
         Height = Height,
         FontSize = FontSize,
         Start = Start,
-        End = End
+        End = End,
+        ImageSource = ImageSource,
+        ImageFile = ImageFile
     };
 }

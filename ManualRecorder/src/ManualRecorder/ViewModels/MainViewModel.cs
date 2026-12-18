@@ -191,7 +191,14 @@ public sealed class MainViewModel : ObservableObject
         PreviewRequested?.Invoke(source);
     }
 
-    public void RegisterApprovedStep(string description, string note, string caution, byte[] png)
+    public void RegisterApprovedStep(
+        string description,
+        string note,
+        string caution,
+        byte[] basePng,
+        byte[] png,
+        IReadOnlyList<ImageOverlayPayload> imageOverlays,
+        bool baseImageIsEmptyCanvas)
     {
         if (string.IsNullOrWhiteSpace(description))
         {
@@ -201,36 +208,20 @@ public sealed class MainViewModel : ObservableObject
         {
             throw new OperationCanceledException("プロジェクトの保存先がキャンセルされました。");
         }
-        var imageDirectory = Path.Combine(Project.ProjectDirectory, "images");
-        Directory.CreateDirectory(imageDirectory);
-        var fileName = $"step-{Project.Steps.Count + 1:000}.png";
-        var fullPath = Path.Combine(imageDirectory, fileName);
-        var suffix = 1;
-        while (File.Exists(fullPath))
-        {
-            fileName = $"step-{Project.Steps.Count + 1:000}-{suffix++}.png";
-            fullPath = Path.Combine(imageDirectory, fileName);
-        }
-        var temp = fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            File.WriteAllBytes(temp, png);
-            File.Move(temp, fullPath);
-        }
-        catch
-        {
-            if (File.Exists(temp))
-            {
-                File.Delete(temp);
-            }
-            throw;
-        }
+        var imageFile = CreateStepImageFile(Project.Steps.Count + 1);
+        var baseImageFile = CreateStepBaseImageFile(imageFile);
+        WriteImageAsset(imageFile, png);
+        WriteImageAsset(baseImageFile, basePng);
+        var savedOverlays = SaveImageOverlays(imageOverlays, Project.Steps.Count + 1);
         var step = new ManualStep
         {
             Description = description,
             Note = note,
             Caution = caution,
-            ImageFile = Path.Combine("images", fileName).Replace('\\', '/')
+            ImageFile = imageFile,
+            BaseImageFile = baseImageFile,
+            ImageOverlays = savedOverlays,
+            BaseImageIsEmptyCanvas = baseImageIsEmptyCanvas
         };
         AddStep(step, "承認された画像を手順に登録しました。");
     }
@@ -263,59 +254,151 @@ public sealed class MainViewModel : ObservableObject
         ScheduleAutoSave();
     }
 
-    public void ReplaceApprovedImage(ManualStep step, byte[] png)
+    public void ReplaceApprovedImage(
+        ManualStep step,
+        byte[] basePng,
+        byte[] png,
+        IReadOnlyList<ImageOverlayPayload> imageOverlays,
+        bool baseImageIsEmptyCanvas)
     {
-        if (string.IsNullOrWhiteSpace(Project.ProjectDirectory))
+        if (string.IsNullOrWhiteSpace(Project.ProjectDirectory) && !EnsureProjectDirectory(true))
         {
-            throw new InvalidOperationException("先にプロジェクトを保存してください。");
+            throw new OperationCanceledException("プロジェクトの保存先がキャンセルされました。");
         }
-        if (string.IsNullOrWhiteSpace(step.ImageFile))
+        var imageFile = string.IsNullOrWhiteSpace(step.ImageFile) ||
+                        IsReferencedByOtherStep(step.ImageFile, step)
+            ? CreateStepImageFile(step.Number)
+            : step.ImageFile;
+        var baseImageFile = string.IsNullOrWhiteSpace(step.BaseImageFile) ||
+                            IsReferencedByOtherStep(step.BaseImageFile, step)
+            ? CreateUniqueStepBaseImageFile(imageFile, step)
+            : step.BaseImageFile;
+        var savedOverlays = SaveImageOverlays(imageOverlays, step.Number);
+        WriteImageAsset(baseImageFile, basePng);
+        WriteImageAsset(imageFile, png);
+        var removedOverlays = step.ImageOverlays
+            .Select(item => item.ImageFile)
+            .Except(savedOverlays.Select(item => item.ImageFile), StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        step.ImageFile = imageFile;
+        step.BaseImageFile = baseImageFile;
+        step.ImageOverlays = savedOverlays;
+        step.BaseImageIsEmptyCanvas = baseImageIsEmptyCanvas;
+        foreach (var removedFile in removedOverlays)
         {
-            throw new InvalidOperationException("画像のない手順には画像を上書きできません。");
-        }
-        var fullPath = ProjectStorageService.ResolveProjectImage(Project.ProjectDirectory, step.ImageFile);
-        var imageDirectory = Path.GetDirectoryName(fullPath)
-            ?? throw new InvalidOperationException("画像の保存先フォルダーを取得できません。");
-        var temp = fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            Directory.CreateDirectory(imageDirectory);
-            File.WriteAllBytes(temp, png);
-            File.Move(temp, fullPath, true);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            if (File.Exists(temp))
-            {
-                File.Delete(temp);
-            }
-            throw new UnauthorizedAccessException(
-                $"画像を保存できません。保存先フォルダーへの書き込み権限と、ファイルが読み取り専用でないことを確認してください。\n{fullPath}",
-                ex);
-        }
-        catch (IOException ex)
-        {
-            if (File.Exists(temp))
-            {
-                File.Delete(temp);
-            }
-            throw new IOException(
-                $"画像を置き換えられません。ファイルが他のアプリで使用中でないか、保存先に空き容量があるか確認してください。\n{fullPath}",
-                ex);
-        }
-        catch
-        {
-            if (File.Exists(temp))
-            {
-                File.Delete(temp);
-            }
-            throw;
+            if (IsReferencedByOtherStep(removedFile, step))
+                continue;
+            var oldPath = ProjectStorageService.ResolveProjectImage(Project.ProjectDirectory, removedFile);
+            if (File.Exists(oldPath))
+                File.Delete(oldPath);
         }
         SelectedPreview = null;
         LoadPreview();
         Status = "承認済みの画像に差し替えました。";
         ScheduleAutoSave();
     }
+
+    private List<ManualImageOverlay> SaveImageOverlays(
+        IReadOnlyList<ImageOverlayPayload> overlays,
+        int stepNumber)
+    {
+        var saved = new List<ManualImageOverlay>(overlays.Count);
+        foreach (var overlay in overlays)
+        {
+            var imageFile = overlay.ExistingFile;
+            if (string.IsNullOrWhiteSpace(imageFile))
+            {
+                imageFile = Path.Combine("images", "layers",
+                    $"step-{stepNumber:000}-{Guid.NewGuid():N}.png").Replace('\\', '/');
+                WriteImageAsset(imageFile, overlay.Png);
+            }
+            else
+            {
+                var existingPath = ProjectStorageService.ResolveProjectImage(
+                    Project.ProjectDirectory, imageFile);
+                if (!File.Exists(existingPath))
+                    throw new InvalidDataException("挿入画像の元ファイルが見つかりません。");
+            }
+            saved.Add(new ManualImageOverlay
+            {
+                ImageFile = imageFile,
+                X = overlay.X,
+                Y = overlay.Y,
+                Width = overlay.Width,
+                Height = overlay.Height,
+                ZOrder = overlay.ZOrder
+            });
+        }
+        return saved;
+    }
+
+    private string CreateStepImageFile(int stepNumber)
+    {
+        var stem = $"step-{stepNumber:000}";
+        var relative = Path.Combine("images", stem + ".png").Replace('\\', '/');
+        var suffix = 1;
+        while (File.Exists(ProjectStorageService.ResolveProjectImage(Project.ProjectDirectory, relative)) ||
+               File.Exists(ProjectStorageService.ResolveProjectImage(
+                   Project.ProjectDirectory, CreateStepBaseImageFile(relative))))
+        {
+            relative = Path.Combine("images", $"{stem}-{suffix++}.png").Replace('\\', '/');
+        }
+        return relative;
+    }
+
+    private static string CreateStepBaseImageFile(string imageFile)
+    {
+        var extension = Path.GetExtension(imageFile);
+        var stem = Path.GetFileNameWithoutExtension(imageFile);
+        var directory = Path.GetDirectoryName(imageFile) ?? "images";
+        return Path.Combine(directory, stem + "-base" + (extension.Length == 0 ? ".png" : extension))
+            .Replace('\\', '/');
+    }
+
+    private string CreateUniqueStepBaseImageFile(string imageFile, ManualStep currentStep)
+    {
+        var candidate = CreateStepBaseImageFile(imageFile);
+        var stem = Path.GetFileNameWithoutExtension(candidate);
+        var directory = Path.GetDirectoryName(candidate) ?? "images";
+        var suffix = 1;
+        while (File.Exists(ProjectStorageService.ResolveProjectImage(Project.ProjectDirectory, candidate)) ||
+               IsReferencedByOtherStep(candidate, currentStep))
+        {
+            candidate = Path.Combine(directory, $"{stem}-{suffix++}.png").Replace('\\', '/');
+        }
+        return candidate;
+    }
+
+    private void WriteImageAsset(string relativeFile, byte[] png)
+    {
+        if (png.Length is <= 0 or > 20 * 1024 * 1024)
+            throw new InvalidDataException("画像は20MB以下で保存してください。");
+        var fullPath = ProjectStorageService.ResolveProjectImage(Project.ProjectDirectory, relativeFile);
+        var directory = Path.GetDirectoryName(fullPath)
+            ?? throw new InvalidOperationException("画像の保存先フォルダーを取得できません。");
+        Directory.CreateDirectory(directory);
+        var temp = fullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllBytes(temp, png);
+            File.Move(temp, fullPath, true);
+        }
+        catch
+        {
+            if (File.Exists(temp))
+                File.Delete(temp);
+            throw;
+        }
+    }
+
+    private bool IsReferencedByOtherStep(string imageFile, ManualStep currentStep) =>
+        Project.Steps
+            .Where(step => !ReferenceEquals(step, currentStep))
+            .Any(step =>
+                string.Equals(step.ImageFile, imageFile, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(step.BaseImageFile, imageFile, StringComparison.OrdinalIgnoreCase) ||
+                step.ImageOverlays.Any(overlay =>
+                    string.Equals(overlay.ImageFile, imageFile, StringComparison.OrdinalIgnoreCase)));
 
     private void NewProject()
     {
@@ -511,7 +594,8 @@ public sealed class MainViewModel : ObservableObject
 
     private void DeleteSelected()
     {
-        if (SelectedStep == null)
+        var stepToDelete = SelectedStep;
+        if (stepToDelete == null)
         {
             return;
         }
@@ -520,12 +604,23 @@ public sealed class MainViewModel : ObservableObject
         {
             return;
         }
-        var index = Project.Steps.IndexOf(SelectedStep);
-        if (!string.IsNullOrWhiteSpace(SelectedStep.ImageFile))
+        var index = Project.Steps.IndexOf(stepToDelete);
+        var referencedElsewhere = Project.Steps
+            .Where(step => !ReferenceEquals(step, stepToDelete))
+            .SelectMany(step => new[] { step.ImageFile, step.BaseImageFile }
+                .Concat(step.ImageOverlays.Select(overlay => overlay.ImageFile)))
+            .Where(file => !string.IsNullOrWhiteSpace(file))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var filesToDelete = new[] { stepToDelete.ImageFile, stepToDelete.BaseImageFile }
+            .Concat(stepToDelete.ImageOverlays.Select(overlay => overlay.ImageFile))
+            .Where(file => !string.IsNullOrWhiteSpace(file))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(file => !referencedElsewhere.Contains(file));
+        foreach (var imageFile in filesToDelete)
         {
             try
             {
-                var path = ProjectStorageService.ResolveProjectImage(Project.ProjectDirectory, SelectedStep.ImageFile);
+                var path = ProjectStorageService.ResolveProjectImage(Project.ProjectDirectory, imageFile);
                 if (File.Exists(path))
                 {
                     File.Delete(path);
@@ -587,7 +682,20 @@ public sealed class MainViewModel : ObservableObject
             Description = SelectedStep.Description,
             Note = SelectedStep.Note,
             Caution = SelectedStep.Caution,
-            ImageFile = SelectedStep.ImageFile
+            ImageFile = SelectedStep.ImageFile,
+            BaseImageFile = SelectedStep.BaseImageFile,
+            BaseImageIsEmptyCanvas = SelectedStep.BaseImageIsEmptyCanvas,
+            ImageOverlays = SelectedStep.ImageOverlays
+                .Select(overlay => new ManualImageOverlay
+                {
+                    ImageFile = overlay.ImageFile,
+                    X = overlay.X,
+                    Y = overlay.Y,
+                    Width = overlay.Width,
+                    Height = overlay.Height,
+                    ZOrder = overlay.ZOrder
+                })
+                .ToList()
         };
         Project.Steps.Insert(index + 1, copy);
         Project.Renumber();

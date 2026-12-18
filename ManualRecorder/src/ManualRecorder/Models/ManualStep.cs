@@ -9,6 +9,9 @@ public sealed class ManualStep : ObservableObject
     private string _note = "";
     private string _caution = "";
     private string _imageFile = "";
+    private string _baseImageFile = "";
+    private bool _baseImageIsEmptyCanvas;
+    private List<ManualImageOverlay> _imageOverlays = new();
 
     public int Number
     {
@@ -50,6 +53,24 @@ public sealed class ManualStep : ObservableObject
     {
         get => _imageFile;
         set => SetProperty(ref _imageFile, value);
+    }
+
+    public string BaseImageFile
+    {
+        get => _baseImageFile;
+        set => SetProperty(ref _baseImageFile, value);
+    }
+
+    public bool BaseImageIsEmptyCanvas
+    {
+        get => _baseImageIsEmptyCanvas;
+        set => SetProperty(ref _baseImageIsEmptyCanvas, value);
+    }
+
+    public List<ManualImageOverlay> ImageOverlays
+    {
+        get => _imageOverlays;
+        set => SetProperty(ref _imageOverlays, value);
     }
 
     [JsonIgnore]

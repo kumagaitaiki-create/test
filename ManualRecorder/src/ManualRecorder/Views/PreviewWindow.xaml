@@ -42,7 +42,12 @@
           <TextBlock Text="やり直す" VerticalAlignment="Center" Margin="5,0,0,0"/>
         </StackPanel>
       </Button>
-      <Button x:Name="DeleteAnnotationButton" Content="選択した図形を削除"
+      <Button Content="画像を挿入" Click="InsertImageButton_Click"/>
+      <Button x:Name="BringForwardButton" Content="前面へ" Click="BringForwardButton_Click"
+              IsEnabled="False"/>
+      <Button x:Name="SendBackwardButton" Content="背面へ" Click="SendBackwardButton_Click"
+              IsEnabled="False"/>
+      <Button x:Name="DeleteAnnotationButton" Content="選択項目を削除"
               Click="DeleteAnnotationButton_Click" IsEnabled="False"/>
       <Button x:Name="OcrButton" Content="OCRで文字を読み取る"
               Click="OcrButton_Click" Margin="4"/>

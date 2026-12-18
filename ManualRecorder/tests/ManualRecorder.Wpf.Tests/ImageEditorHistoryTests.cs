@@ -1,5 +1,7 @@
 using System;
+using System.IO.Compression;
 using System.IO;
+using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Windows;
@@ -66,6 +68,123 @@ public sealed class ImageEditorHistoryTests
             Assert.Equal(255, GetPixel(editor.Image, 5, 5).R);
             Assert.True(editor.Redo());
             Assert.Equal(0, GetPixel(editor.Image, 5, 5).R);
+        });
+    }
+
+    [Fact]
+    public void ImageOverlay_MoveResizeDeleteAndCompositePreserveBaseImage()
+    {
+        RunSta(() =>
+        {
+            var editor = new ImageEditorService(CreateSolidImage(Colors.White));
+            var layer = editor.AddImageOverlay(CreateSolidImage(Colors.Red, 20, 20));
+            editor.MoveAnnotation(layer.Id, new Vector(5, 6));
+            editor.ResizeRectangle(layer.Id, new Rect(10, 12, 30, 25));
+
+            var composed = ImageEditorService.FromPng(editor.ToPng());
+            var baseImage = ImageEditorService.FromPng(editor.ToBasePng());
+            Assert.Equal(Colors.Red.R, GetPixel(composed, 15, 15).R);
+            Assert.Equal(Colors.White.R, GetPixel(baseImage, 15, 15).R);
+
+            var exported = Assert.Single(editor.ExportImageOverlays());
+            Assert.Equal(10, exported.X);
+            Assert.Equal(12, exported.Y);
+            Assert.Equal(30, exported.Width);
+            Assert.Equal(25, exported.Height);
+
+            editor.DeleteAnnotation(layer.Id);
+            Assert.Equal(Colors.White.R,
+                GetPixel(ImageEditorService.FromPng(editor.ToPng()), 15, 15).R);
+        });
+    }
+
+    [Fact]
+    public void ImageOverlays_ReorderAndExportZOrder()
+    {
+        RunSta(() =>
+        {
+            var editor = new ImageEditorService(CreateSolidImage(Colors.White));
+            var red = editor.AddImageOverlay(CreateSolidImage(Colors.Red, 20, 20));
+            editor.AddImageOverlay(CreateSolidImage(Colors.Blue, 20, 20));
+            Assert.Equal(Colors.Blue.B,
+                GetPixel(ImageEditorService.FromPng(editor.ToPng()), 45, 45).B);
+
+            editor.ReorderImageOverlay(red.Id, bringForward: true);
+
+            Assert.Equal(Colors.Red.R,
+                GetPixel(ImageEditorService.FromPng(editor.ToPng()), 45, 45).R);
+            var layers = editor.ExportImageOverlays();
+            Assert.Equal(0, layers[0].ZOrder);
+            Assert.Equal(1, layers[1].ZOrder);
+        });
+    }
+
+    [Fact]
+    public void ImageOverlay_OnEmptyStepCreatesImageCanvasAndCanBeUndone()
+    {
+        RunSta(() =>
+        {
+            var editor = new ImageEditorService(null);
+            Assert.False(editor.HasImageContent);
+            var layer = editor.AddImageOverlay(CreateSolidImage(Colors.Green, 20, 12));
+
+            Assert.True(editor.HasImageContent);
+            Assert.Equal(20, editor.Image.PixelWidth);
+            Assert.Equal(12, editor.Image.PixelHeight);
+            Assert.Equal(Colors.Green.G,
+                GetPixel(ImageEditorService.FromPng(editor.ToPng()), 10, 6).G);
+            Assert.True(editor.Undo());
+            Assert.False(editor.HasImageContent);
+            Assert.True(editor.Redo());
+            Assert.True(editor.HasImageContent);
+            Assert.Single(editor.GetImageOverlays());
+            Assert.NotEqual(Guid.Empty, layer.Id);
+        });
+    }
+
+    [Fact]
+    public void WordOutput_EmbedsFlattenedImageWithOverlay()
+    {
+        RunSta(() =>
+        {
+            var directory = Path.Combine(Path.GetTempPath(), "manual-recorder-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(Path.Combine(directory, "images", "layers"));
+            try
+            {
+                var editor = new ImageEditorService(CreateSolidImage(Colors.White));
+                editor.AddImageOverlay(CreateSolidImage(Colors.Red, 20, 20));
+                var composite = editor.ToPng();
+                var imagePath = Path.Combine(directory, "images", "composite.png");
+                var basePath = Path.Combine(directory, "images", "base.png");
+                File.WriteAllBytes(imagePath, composite);
+                File.WriteAllBytes(basePath, editor.ToBasePng());
+                var project = new ManualProject
+                {
+                    Title = "画像重ね合わせ",
+                    ProjectDirectory = directory
+                };
+                project.Steps.Add(new ManualStep
+                {
+                    Description = "重ね合わせを出力",
+                    ImageFile = "images/composite.png",
+                    BaseImageFile = "images/base.png"
+                });
+                var output = Path.Combine(directory, "manual.docx");
+
+                new ManualGeneratorService().Generate(project, output);
+
+                using var archive = ZipFile.OpenRead(output);
+                var imageEntry = Assert.Single(archive.Entries, entry =>
+                    entry.FullName.StartsWith("word/media/", StringComparison.Ordinal));
+                using var stream = imageEntry.Open();
+                using var memory = new MemoryStream();
+                stream.CopyTo(memory);
+                Assert.Equal(composite, memory.ToArray());
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
         });
     }
 
@@ -195,10 +314,8 @@ public sealed class ImageEditorHistoryTests
 
     private static BitmapSource CreateImage() => CreateSolidImage(Colors.White);
 
-    private static BitmapSource CreateSolidImage(Color color)
+    private static BitmapSource CreateSolidImage(Color color, int width = 100, int height = 100)
     {
-        const int width = 100;
-        const int height = 100;
         var pixels = new byte[width * height * 4];
         for (var index = 0; index < pixels.Length; index += 4)
         {

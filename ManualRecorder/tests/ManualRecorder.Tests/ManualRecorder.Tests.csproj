@@ -16,6 +16,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\ManualRecorder\Models\Models.cs" Link="Linked\Models.cs" />
     <Compile Include="..\..\src\ManualRecorder\Models\ManualStep.cs" Link="Linked\ManualStep.cs" />
+    <Compile Include="..\..\src\ManualRecorder\Models\ManualImageOverlay.cs" Link="Linked\ManualImageOverlay.cs" />
     <Compile Include="..\..\src\ManualRecorder\Models\ManualProject.cs" Link="Linked\ManualProject.cs" />
     <Compile Include="..\..\src\ManualRecorder\Models\AppSettings.cs" Link="Linked\AppSettings.cs" />
     <Compile Include="..\..\src\ManualRecorder\Models\DescriptionTemplate.cs" Link="Linked\DescriptionTemplate.cs" />
