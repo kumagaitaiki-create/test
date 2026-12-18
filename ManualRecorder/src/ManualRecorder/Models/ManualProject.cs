@@ -52,5 +52,6 @@ public sealed class ManualProject : ObservableObject
         {
             Steps[i].Number = i + 1;
         }
+        OnPropertyChanged(nameof(Steps));
     }
 }

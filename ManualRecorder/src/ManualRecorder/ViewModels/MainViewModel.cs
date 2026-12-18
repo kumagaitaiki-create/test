@@ -25,6 +25,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly RecoveryStorageService _recoveryStorage = new();
     private readonly object _saveGate = new();
     private bool _saveInProgress;
+    private bool _renumbering;
 
     public MainViewModel()
     {
@@ -34,6 +35,18 @@ public sealed class MainViewModel : ObservableObject
         Project.Steps.CollectionChanged += (_, _) =>
         {
             SubscribeToSteps();
+            if (!_renumbering)
+            {
+                _renumbering = true;
+                try
+                {
+                    Project.Renumber();
+                }
+                finally
+                {
+                    _renumbering = false;
+                }
+            }
             ScheduleAutoSave();
         };
         SubscribeToSteps();
@@ -48,6 +61,7 @@ public sealed class MainViewModel : ObservableObject
         DeleteCommand = new RelayCommand(_ => DeleteSelected(), _ => SelectedStep != null);
         MoveUpCommand = new RelayCommand(_ => MoveSelected(-1), _ => CanMove(-1));
         MoveDownCommand = new RelayCommand(_ => MoveSelected(1), _ => CanMove(1));
+        DuplicateCommand = new RelayCommand(_ => DuplicateSelected(), _ => SelectedStep != null);
     }
 
     private void SubscribeToSteps()
@@ -167,6 +181,7 @@ public sealed class MainViewModel : ObservableObject
     public ICommand DeleteCommand { get; }
     public ICommand MoveUpCommand { get; }
     public ICommand MoveDownCommand { get; }
+    public ICommand DuplicateCommand { get; }
 
     public event Action? ProjectChanged;
     public event Action<BitmapSource>? PreviewRequested;
@@ -348,6 +363,7 @@ public sealed class MainViewModel : ObservableObject
             {
                 Project.Steps.Add(step);
             }
+            Project.Renumber();
             SelectedStep = Project.Steps.FirstOrDefault();
             Status = $"読み込みました: {dialog.FileName}";
         }
@@ -554,40 +570,62 @@ public sealed class MainViewModel : ObservableObject
         Project.Steps.Move(index, target);
         Project.Renumber();
         SelectedStep = step;
+        Status = "手順の順番を変更しました。";
+        ProjectChanged?.Invoke();
+        ScheduleAutoSave();
+    }
+
+    private void DuplicateSelected()
+    {
+        if (SelectedStep == null)
+            return;
+        var index = Project.Steps.IndexOf(SelectedStep);
+        if (index < 0)
+            return;
+        var copy = new ManualStep
+        {
+            Description = SelectedStep.Description,
+            Note = SelectedStep.Note,
+            Caution = SelectedStep.Caution,
+            ImageFile = SelectedStep.ImageFile
+        };
+        Project.Steps.Insert(index + 1, copy);
+        Project.Renumber();
+        SubscribeToSteps();
+        SelectedStep = copy;
+        Status = "手順を複製しました。";
+        ProjectChanged?.Invoke();
+        ScheduleAutoSave();
     }
 
     public void ReorderStep(ManualStep step, int targetIndex)
     {
-        if (targetIndex < 0)
-        {
-            targetIndex = 0;
-        }
-        if (targetIndex > Project.Steps.Count)
-        {
-            targetIndex = Project.Steps.Count;
-        }
         var currentIndex = Project.Steps.IndexOf(step);
         if (currentIndex < 0)
         {
             return;
         }
-        if (currentIndex == targetIndex)
-        {
+        if (targetIndex < 0)
+            targetIndex = 0;
+        if (targetIndex > Project.Steps.Count)
+            targetIndex = Project.Steps.Count;
+
+        var insertionIndex = targetIndex;
+        if (insertionIndex > currentIndex)
+            insertionIndex--;
+        if (insertionIndex < 0)
+            insertionIndex = 0;
+        if (insertionIndex > Project.Steps.Count - 1)
+            insertionIndex = Project.Steps.Count - 1;
+        if (currentIndex == insertionIndex)
             return;
-        }
-        if (targetIndex > currentIndex)
-        {
-            targetIndex--;
-        }
-        if (targetIndex < 0 || targetIndex >= Project.Steps.Count)
-        {
-            return;
-        }
-        Project.Steps.Move(currentIndex, targetIndex);
+
+        Project.Steps.Move(currentIndex, insertionIndex);
         Project.Renumber();
         SelectedStep = step;
         Status = "手順の順番を変更しました。";
         ProjectChanged?.Invoke();
+        ScheduleAutoSave();
     }
 
     public static string SafeFileName(string value)

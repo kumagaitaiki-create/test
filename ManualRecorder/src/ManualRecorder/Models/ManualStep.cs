@@ -13,13 +13,25 @@ public sealed class ManualStep : ObservableObject
     public int Number
     {
         get => _number;
-        set => SetProperty(ref _number, value);
+        set
+        {
+            if (SetProperty(ref _number, value))
+            {
+                OnPropertyChanged(nameof(DisplayText));
+            }
+        }
     }
 
     public string Description
     {
         get => _description;
-        set => SetProperty(ref _description, value);
+        set
+        {
+            if (SetProperty(ref _description, value))
+            {
+                OnPropertyChanged(nameof(DisplayText));
+            }
+        }
     }
 
     public string Note

@@ -171,6 +171,54 @@ public sealed class CoreTests
     }
 
     [Fact]
+    public void Project_ReorderAllCasesKeepsUniqueSequentialNumbers()
+    {
+        var project = new ManualProject();
+        project.Steps.Add(new ManualStep { Description = "A" });
+        project.Steps.Add(new ManualStep { Description = "B" });
+        project.Steps.Add(new ManualStep { Description = "C" });
+        project.Renumber();
+
+        project.Steps.Move(1, 0);
+        project.Renumber();
+        Assert.Equal(new[] { "B", "A", "C" }, project.Steps.Select(x => x.Description));
+        Assert.Equal(new[] { 1, 2, 3 }, project.Steps.Select(x => x.Number));
+
+        project.Steps.Move(0, 2);
+        project.Renumber();
+        Assert.Equal(new[] { "A", "C", "B" }, project.Steps.Select(x => x.Description));
+        Assert.Equal(new[] { 1, 2, 3 }, project.Steps.Select(x => x.Number));
+
+        project.Steps.RemoveAt(1);
+        project.Renumber();
+        Assert.Equal(new[] { "A", "B" }, project.Steps.Select(x => x.Description));
+        Assert.Equal(new[] { 1, 2 }, project.Steps.Select(x => x.Number));
+
+        project.Steps.Insert(1, new ManualStep { Description = "複製" });
+        project.Renumber();
+        Assert.Equal(new[] { 1, 2, 3 }, project.Steps.Select(x => x.Number));
+    }
+
+    [Fact]
+    public void ManualStep_NumberAndDescriptionRaiseDisplayTextNotifications()
+    {
+        var step = new ManualStep { Description = "A" };
+        var notifications = new List<string>();
+        step.PropertyChanged += (_, e) =>
+        {
+            if (!string.IsNullOrEmpty(e.PropertyName))
+                notifications.Add(e.PropertyName);
+        };
+
+        step.Number = 2;
+        step.Description = "B";
+
+        Assert.Contains(nameof(ManualStep.Number), notifications);
+        Assert.Contains(nameof(ManualStep.DisplayText), notifications);
+        Assert.Equal("手順2：B", step.DisplayText);
+    }
+
+    [Fact]
     public void Recovery_SaveFindAndLoadRoundTripsProject()
     {
         var service = new RecoveryStorageService();
