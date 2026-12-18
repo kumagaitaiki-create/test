@@ -1,0 +1,122 @@
+<Window x:Class="ManualRecorder.Views.ScreenRecordingWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="画面録画" Height="560" Width="760"
+        MinHeight="480" MinWidth="640"
+        WindowStartupLocation="CenterOwner" Topmost="True"
+        Closing="Window_Closing">
+  <Grid Margin="16">
+    <Grid x:Name="SetupPanel">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <TextBlock Text="録画対象と画質を設定してください。録画は開始操作後にのみ行われます。"
+                 TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold"/>
+      <Grid Grid.Row="1" Margin="0,14,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="160"/>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="録画対象" VerticalAlignment="Center"/>
+        <ComboBox x:Name="TargetBox" Grid.Column="1" SelectionChanged="TargetBox_SelectionChanged">
+          <ComboBoxItem Content="選択したウィンドウのみ" Tag="ActiveWindow"/>
+          <ComboBoxItem Content="指定した範囲" Tag="Region"/>
+          <ComboBoxItem Content="画面全体" Tag="FullScreen"/>
+        </ComboBox>
+        <Button x:Name="SelectTargetButton" Grid.Column="2" Content="対象を選択"
+                Margin="8,0,0,0" Click="SelectTarget_Click"/>
+      </Grid>
+      <CheckBox x:Name="EnableFullScreenCheck" Grid.Row="2" Margin="160,8,0,0"
+                Content="画面全体録画を有効にする（録画のたびに確認します）"
+                Checked="EnableFullScreenCheck_Checked"
+                Unchecked="EnableFullScreenCheck_Unchecked"/>
+      <Grid Grid.Row="3" Margin="0,12,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="160"/>
+          <ColumnDefinition Width="140"/>
+          <ColumnDefinition Width="Auto"/>
+          <ColumnDefinition Width="140"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="フレームレート" VerticalAlignment="Center"/>
+        <ComboBox x:Name="FrameRateBox" Grid.Column="1" SelectedIndex="0">
+          <ComboBoxItem Content="15 fps"/>
+          <ComboBoxItem Content="30 fps"/>
+        </ComboBox>
+        <TextBlock Grid.Column="2" Text="画質" VerticalAlignment="Center" Margin="20,0,8,0"/>
+        <ComboBox x:Name="QualityBox" Grid.Column="3" SelectedIndex="1">
+          <ComboBoxItem Content="低"/>
+          <ComboBoxItem Content="標準"/>
+          <ComboBoxItem Content="高"/>
+        </ComboBox>
+      </Grid>
+      <Border Grid.Row="4" Background="#FFF7ED" BorderBrush="#FDBA74"
+              BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,18,0,12">
+        <TextBlock TextWrapping="Wrap" Foreground="#7C2D12"
+          Text="録画には個人情報・顧客情報・認証情報が映り込む可能性があります。対象と画面内容を確認し、保存前に動画全体を再生して内容を確認してください。映像のみを記録し、マイク・システム音声・キーボード入力・クリップボードは記録しません。"/>
+      </Border>
+      <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button Content="閉じる" IsCancel="True"/>
+        <Button Content="録画開始" IsDefault="True" Click="Start_Click"/>
+      </StackPanel>
+    </Grid>
+
+    <Grid x:Name="CountdownPanel" Visibility="Collapsed">
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+        <TextBlock Text="録画開始まで" FontSize="20" HorizontalAlignment="Center"/>
+        <TextBlock x:Name="CountdownText" Text="3" FontSize="64" FontWeight="Bold"
+                   HorizontalAlignment="Center"/>
+        <Button Content="キャンセル" Click="CancelCountdown_Click"/>
+      </StackPanel>
+    </Grid>
+
+    <Grid x:Name="RecordingPanel" Visibility="Collapsed">
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+        <TextBlock x:Name="RecordingStatusText" Text="● 録画中 00:00:00"
+                   Foreground="#B91C1C" FontSize="28" FontWeight="Bold"
+                   HorizontalAlignment="Center"/>
+        <TextBlock x:Name="RecordingTargetText" Margin="0,10,0,18"
+                   HorizontalAlignment="Center"/>
+        <WrapPanel HorizontalAlignment="Center">
+          <Button x:Name="PauseButton" Content="一時停止" Click="Pause_Click"/>
+          <Button Content="録画停止" Click="Stop_Click"/>
+          <Button Content="録画キャンセル" Click="CancelRecording_Click"/>
+        </WrapPanel>
+        <TextBlock Text="このコントロールは画面録画から除外するようWindowsへ要求しています。"
+                   TextWrapping="Wrap" MaxWidth="500" HorizontalAlignment="Center"
+                   Margin="0,18,0,0" Foreground="#64748B"/>
+      </StackPanel>
+    </Grid>
+
+    <Grid x:Name="PreviewPanel" Visibility="Collapsed">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <MediaElement x:Name="VideoPreview" LoadedBehavior="Manual" UnloadedBehavior="Manual"
+                    Stretch="Uniform" MediaOpened="VideoPreview_MediaOpened"
+                    MediaEnded="VideoPreview_MediaEnded" MediaFailed="VideoPreview_MediaFailed"/>
+      <StackPanel Grid.Row="1" Margin="0,8">
+        <Slider x:Name="SeekSlider" Minimum="0" Maximum="1"
+                ValueChanged="SeekSlider_ValueChanged"/>
+        <TextBlock x:Name="PreviewTimeText" Text="00:00:00 / 00:00:00"
+                   HorizontalAlignment="Right"/>
+      </StackPanel>
+      <DockPanel Grid.Row="2">
+        <TextBlock Text="保存前に動画全体を確認してください。" VerticalAlignment="Center"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button Content="先頭から再生" Click="Replay_Click"/>
+          <Button x:Name="PlayPauseButton" Content="再生" Click="PlayPause_Click"/>
+          <Button Content="破棄" Click="Discard_Click"/>
+          <Button Content="保存..." IsDefault="True" Click="Save_Click"/>
+        </StackPanel>
+      </DockPanel>
+    </Grid>
+  </Grid>
+</Window>

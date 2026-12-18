@@ -33,6 +33,8 @@
           <WrapPanel>
             <Button Content="画面を撮影して追加" Click="CaptureButton_Click"
                     ToolTip="画面を撮影し、説明や注意事項を付けて手順に追加します"/>
+            <Button Content="画面録画" Click="ScreenRecordingButton_Click"
+                    ToolTip="対象を選択し、明示的に開始した画面録画をMP4で保存します"/>
             <Button Content="写真なし手順を追加" Click="AddTextOnlyStepButton_Click"
                     ToolTip="画像を使わず、文章だけの手順を追加します"/>
           </WrapPanel>

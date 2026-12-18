@@ -94,6 +94,41 @@ public sealed class ScreenshotService
 
     private static BitmapSource CaptureTargetWindow(nint handle, uint? expectedProcessId)
     {
+        using var bitmap = CaptureTargetWindowBitmap(handle, expectedProcessId);
+        return ToBitmapSource(bitmap);
+    }
+
+    public Bitmap CaptureRecordingWindowFrame(nint handle, uint expectedProcessId)
+        => CaptureTargetWindowBitmap(handle, expectedProcessId);
+
+    public bool IsRecordingWindowAvailable(nint handle, uint expectedProcessId)
+    {
+        if (handle == 0 || !IsWindow(handle) || !IsWindowVisible(handle) || IsIconic(handle))
+            return false;
+        GetWindowThreadProcessId(handle, out var processId);
+        return processId == expectedProcessId;
+    }
+
+    public static System.Drawing.Rectangle GetRecordingVirtualScreenBounds()
+    {
+        var left = GetSystemMetrics(76);
+        var top = GetSystemMetrics(77);
+        var width = GetSystemMetrics(78);
+        var height = GetSystemMetrics(79);
+        if (width <= 0 || height <= 0)
+            throw new InvalidOperationException("画面範囲を取得できませんでした。");
+        return new System.Drawing.Rectangle(left, top, width, height);
+    }
+
+    public Bitmap CaptureRecordingScreenRectangle(System.Drawing.Rectangle rectangle)
+    {
+        if (rectangle.Width < 2 || rectangle.Height < 2)
+            throw new InvalidOperationException("録画範囲が小さすぎます。");
+        return CaptureRectangleBitmap(rectangle.Left, rectangle.Top, rectangle.Width, rectangle.Height);
+    }
+
+    private static Bitmap CaptureTargetWindowBitmap(nint handle, uint? expectedProcessId)
+    {
         if (handle == 0 || !IsWindow(handle))
         {
             throw new InvalidOperationException("撮影対象のウィンドウが存在しません。");
@@ -133,38 +168,46 @@ public sealed class ScreenshotService
             throw new InvalidOperationException("ウィンドウ範囲を取得できませんでした。");
         }
 
-        using var bitmap = new Bitmap(rect.Width, rect.Height,
+        var bitmap = new Bitmap(rect.Width, rect.Height,
             System.Drawing.Imaging.PixelFormat.Format32bppRgb);
-        using (var graphics = Graphics.FromImage(bitmap))
+        try
         {
-            var deviceContext = graphics.GetHdc();
-            bool captured;
-            try
+            using (var graphics = Graphics.FromImage(bitmap))
             {
-                captured = PrintWindow(handle, deviceContext, PrintWindowRenderFullContent);
+                var deviceContext = graphics.GetHdc();
+                bool captured;
+                try
+                {
+                    captured = PrintWindow(handle, deviceContext, PrintWindowRenderFullContent);
+                }
+                finally
+                {
+                    graphics.ReleaseHdc(deviceContext);
+                }
+                if (!captured)
+                {
+                    throw new InvalidOperationException(
+                        "ウィンドウ内容を取得できませんでした。保護された画面、またはキャプチャに対応しないアプリの可能性があります。");
+                }
             }
-            finally
-            {
-                graphics.ReleaseHdc(deviceContext);
-            }
-            if (!captured)
-            {
-                throw new InvalidOperationException(
-                    "ウィンドウ内容を取得できませんでした。保護された画面、またはキャプチャに対応しないアプリの可能性があります。");
-            }
-        }
 
-        if (!IsWindow(handle))
-        {
-            throw new InvalidOperationException("撮影中に対象ウィンドウが閉じられたため、撮影を中止しました。");
+            if (!IsWindow(handle))
+            {
+                throw new InvalidOperationException("撮影中に対象ウィンドウが閉じられたため、撮影を中止しました。");
+            }
+            GetWindowThreadProcessId(handle, out var currentProcessId);
+            if (currentProcessId != processId ||
+                (expectedProcessId.HasValue && currentProcessId != expectedProcessId.Value))
+            {
+                throw new InvalidOperationException("撮影中に対象ウィンドウが変更されたため、撮影を中止しました。");
+            }
+            return bitmap;
         }
-        GetWindowThreadProcessId(handle, out var currentProcessId);
-        if (currentProcessId != processId ||
-            (expectedProcessId.HasValue && currentProcessId != expectedProcessId.Value))
+        catch
         {
-            throw new InvalidOperationException("撮影中に対象ウィンドウが変更されたため、撮影を中止しました。");
+            bitmap.Dispose();
+            throw;
         }
-        return ToBitmapSource(bitmap);
     }
 
     public BitmapSource CaptureRegion(int left, int top, int width, int height)
@@ -187,12 +230,18 @@ public sealed class ScreenshotService
 
     private static BitmapSource CaptureRectangle(int left, int top, int width, int height)
     {
+        using var bitmap = CaptureRectangleBitmap(left, top, width, height);
+        return ToBitmapSource(bitmap);
+    }
+
+    private static Bitmap CaptureRectangleBitmap(int left, int top, int width, int height)
+    {
         try
         {
             using var bitmap = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
             using var graphics = Graphics.FromImage(bitmap);
             graphics.CopyFromScreen(left, top, 0, 0, new System.Drawing.Size(width, height), CopyPixelOperation.SourceCopy);
-            return ToBitmapSource(bitmap);
+            return (Bitmap)bitmap.Clone();
         }
         catch (Exception ex)
         {

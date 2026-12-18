@@ -171,6 +171,12 @@ public sealed partial class MainWindow : Window
         await CaptureAsync(false);
     }
 
+    private void ScreenRecordingButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ScreenRecordingWindow { Owner = this };
+        dialog.ShowDialog();
+    }
+
     private void AddTextOnlyStepButton_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new TextOnlyStepWindow()
