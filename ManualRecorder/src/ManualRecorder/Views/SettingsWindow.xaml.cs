@@ -21,6 +21,7 @@ public sealed partial class SettingsWindow : Window
         HotKeyBox.SelectedIndex = settings.HotKey == "Ctrl+Shift+F9" ? 1 : 0;
         ImageDirectoryBox.Text = settings.ImageSaveDirectory;
         RecordingModeBox.SelectedIndex = (int)settings.RecordingMode;
+        ShowOcrCheck.IsChecked = settings.ShowOcrButton;
     }
 
     private void FullScreenCheck_Checked(object sender, RoutedEventArgs e)
@@ -60,6 +61,7 @@ public sealed partial class SettingsWindow : Window
         _settings.HotKey = HotKeyBox.SelectedIndex == 1 ? "Ctrl+Shift+F9" : "";
         _settings.ImageSaveDirectory = ImageDirectoryBox.Text.Trim();
         _settings.RecordingMode = (RecordingMode)RecordingModeBox.SelectedIndex;
+        _settings.ShowOcrButton = ShowOcrCheck.IsChecked == true;
         DialogResult = true;
     }
 }

@@ -9,6 +9,7 @@ public sealed class ManualStep : ObservableObject
     private string _note = "";
     private string _caution = "";
     private string _imageFile = "";
+    private string _videoFile = "";
     private string _baseImageFile = "";
     private bool _baseImageIsEmptyCanvas;
     private List<ManualImageOverlay> _imageOverlays = new();
@@ -52,7 +53,21 @@ public sealed class ManualStep : ObservableObject
     public string ImageFile
     {
         get => _imageFile;
-        set => SetProperty(ref _imageFile, value);
+        set
+        {
+            if (SetProperty(ref _imageFile, value))
+                OnPropertyChanged(nameof(DisplayText));
+        }
+    }
+
+    public string VideoFile
+    {
+        get => _videoFile;
+        set
+        {
+            if (SetProperty(ref _videoFile, value))
+                OnPropertyChanged(nameof(DisplayText));
+        }
     }
 
     public string BaseImageFile
@@ -74,5 +89,6 @@ public sealed class ManualStep : ObservableObject
     }
 
     [JsonIgnore]
-    public string DisplayText => $"手順{Number}：{Description}";
+    public string DisplayText => $"手順{Number}：{Description} " +
+        $"[{(!string.IsNullOrWhiteSpace(VideoFile) ? "動画" : !string.IsNullOrWhiteSpace(ImageFile) ? "画像" : "テキスト")}]";
 }

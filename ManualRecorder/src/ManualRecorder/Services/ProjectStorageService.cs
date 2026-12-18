@@ -34,6 +34,7 @@ public sealed class ProjectStorageService
             ValidateImageReference(directory, step.ImageFile, optional: true);
             ValidateImageReference(directory, step.BaseImageFile, optional: true);
             ValidateOverlays(directory, step.ImageOverlays);
+            ValidateVideoReference(directory, step.VideoFile);
         }
         project.UpdatedAt = DateTimeOffset.Now;
         var temp = Path.Combine(directory, "." + Guid.NewGuid().ToString("N") + ".tmp");
@@ -78,6 +79,7 @@ public sealed class ProjectStorageService
             ValidateImageReference(project.ProjectDirectory, step.ImageFile, optional: true);
             ValidateImageReference(project.ProjectDirectory, step.BaseImageFile, optional: true);
             ValidateOverlays(project.ProjectDirectory, step.ImageOverlays);
+            ValidateVideoReference(project.ProjectDirectory, step.VideoFile);
         }
         project.Renumber();
         return project;
@@ -92,6 +94,28 @@ public sealed class ProjectStorageService
             throw new InvalidDataException("プロジェクト外の画像参照は許可されません。");
         }
         return full;
+    }
+
+    public static string ResolveProjectVideo(string projectDirectory, string videoFile)
+    {
+        if (string.IsNullOrWhiteSpace(videoFile) || Path.IsPathRooted(videoFile))
+            throw new InvalidDataException("動画参照にはプロジェクト内の相対パスが必要です。");
+        var full = Path.GetFullPath(Path.Combine(projectDirectory, videoFile));
+        var root = Path.GetFullPath(projectDirectory).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("プロジェクト外の動画参照は許可されません。");
+        return full;
+    }
+
+    private static void ValidateVideoReference(string projectDirectory, string videoFile)
+    {
+        if (string.IsNullOrWhiteSpace(videoFile))
+            return;
+        var videoPath = ResolveProjectVideo(projectDirectory, videoFile);
+        if (!File.Exists(videoPath))
+            throw new InvalidDataException("手順動画が見つかりません。");
+        if (new FileInfo(videoPath).Length > 1024L * 1024 * 1024)
+            throw new InvalidDataException("手順動画が1GBを超えています。");
     }
 
     private static void ValidateImageReference(string projectDirectory, string imageFile, bool optional)
@@ -144,6 +168,16 @@ public sealed class ProjectStorageService
             if (File.Exists(imagePath))
             {
                 File.Delete(imagePath);
+            }
+            var videoFiles = project.Steps
+                .Select(step => step.VideoFile)
+                .Where(file => !string.IsNullOrWhiteSpace(file))
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+            foreach (var videoFile in videoFiles)
+            {
+                var videoPath = ResolveProjectVideo(project.ProjectDirectory, videoFile);
+                if (File.Exists(videoPath))
+                    File.Delete(videoPath);
             }
         }
     }

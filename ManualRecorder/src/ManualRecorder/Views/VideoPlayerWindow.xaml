@@ -1,0 +1,28 @@
+<Window x:Class="ManualRecorder.Views.VideoPlayerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="動画付き手順" Height="560" Width="820"
+        MinHeight="360" MinWidth="560"
+        WindowStartupLocation="CenterOwner">
+  <Grid Margin="12">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Manual"
+                  Stretch="Uniform" MediaOpened="Player_MediaOpened"
+                  MediaEnded="Player_MediaEnded" MediaFailed="Player_MediaFailed"/>
+    <StackPanel Grid.Row="1" Margin="0,8">
+      <Slider x:Name="SeekSlider" Minimum="0" Maximum="1"
+              ValueChanged="SeekSlider_ValueChanged"/>
+      <TextBlock x:Name="TimeText" Text="00:00:00 / 00:00:00"
+                 HorizontalAlignment="Right"/>
+    </StackPanel>
+    <WrapPanel Grid.Row="2" HorizontalAlignment="Center">
+      <Button Content="先頭から再生" Click="Replay_Click"/>
+      <Button x:Name="PlayPauseButton" Content="再生" Click="PlayPause_Click"/>
+      <Button Content="閉じる" IsCancel="True"/>
+    </WrapPanel>
+  </Grid>
+</Window>

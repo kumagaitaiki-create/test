@@ -176,8 +176,71 @@ public sealed partial class MainWindow : Window
 
     private void ScreenRecordingButton_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new ScreenRecordingWindow { Owner = this };
-        dialog.ShowDialog();
+        MessageBox.Show(this,
+            "動画編集とマスキングが未実装のため、未加工動画の手順登録は安全上無効です。",
+            "動画付き手順", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void ScreenRecordingSaveButton_Click(object sender, RoutedEventArgs e)
+    {
+        new ScreenRecordingWindow { Owner = this }.ShowDialog();
+    }
+
+    private void InsertImageButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "手順に追加する画像を選択",
+            Filter = "画像ファイル (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp"
+        };
+        if (dialog.ShowDialog(this) != true)
+            return;
+        try
+        {
+            var image = BitmapImageFileLoader.LoadFromFile(dialog.FileName);
+            var preview = new PreviewWindow(image, _viewModel.Settings.SensitiveConfirmationEnabled, false,
+                _viewModel.Settings.RecordingMode == RecordingMode.Simple,
+                showOcrButton: _viewModel.Settings.ShowOcrButton) { Owner = this };
+            if (preview.ShowDialog() == true && preview.AcceptedPng != null &&
+                preview.AcceptedBasePng != null)
+            {
+                _viewModel.RegisterApprovedStep(preview.StepDescription, preview.StepNote,
+                    preview.StepCaution, preview.AcceptedBasePng, preview.AcceptedPng,
+                    preview.AcceptedImageOverlays, preview.AcceptedBaseImageIsEmptyCanvas);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "画像を追加できません",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void PlayVideoButton_Click(object sender, RoutedEventArgs e)
+    {
+        var step = _viewModel.SelectedStep;
+        if (step == null || string.IsNullOrWhiteSpace(step.VideoFile))
+        {
+            MessageBox.Show(this, "動画付き手順を選択してください。", "動画再生",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        try
+        {
+            var path = ProjectStorageService.ResolveProjectVideo(
+                _viewModel.Project.ProjectDirectory, step.VideoFile);
+            if (!File.Exists(path))
+                throw new FileNotFoundException("手順動画が見つかりません。");
+            new VideoPlayerWindow(path) { Owner = this }.ShowDialog();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "動画を再生できません",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void AddTextOnlyStepButton_Click(object sender, RoutedEventArgs e)
@@ -299,7 +362,8 @@ public sealed partial class MainWindow : Window
     private void ShowPreview(BitmapSource image)
     {
         var preview = new PreviewWindow(image, _viewModel.Settings.SensitiveConfirmationEnabled, false,
-            _viewModel.Settings.RecordingMode == RecordingMode.Simple);
+            _viewModel.Settings.RecordingMode == RecordingMode.Simple,
+            showOcrButton: _viewModel.Settings.ShowOcrButton);
         preview.Owner = this;
         if (preview.ShowDialog() != true)
         {
@@ -325,6 +389,7 @@ public sealed partial class MainWindow : Window
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
+        var showOcrButtonBefore = _viewModel.Settings.ShowOcrButton;
         var window = new SettingsWindow(_viewModel.Settings);
         window.Owner = this;
         if (window.ShowDialog() == true)
@@ -332,6 +397,10 @@ public sealed partial class MainWindow : Window
             if (_viewModel.Settings.RememberSettings)
             {
                 new AppSettingsService().Save(_viewModel.Settings);
+            }
+            else if (showOcrButtonBefore != _viewModel.Settings.ShowOcrButton)
+            {
+                new AppSettingsService().SaveOcrButton(_viewModel.Settings.ShowOcrButton);
             }
             UnregisterHotKey();
             RegisterHotKey();
@@ -346,7 +415,8 @@ public sealed partial class MainWindow : Window
             MessageBox.Show("編集する手順を選択してください。");
             return;
         }
-        if (string.IsNullOrWhiteSpace(_viewModel.SelectedStep.ImageFile))
+        if (string.IsNullOrWhiteSpace(_viewModel.SelectedStep.ImageFile) ||
+            !string.IsNullOrWhiteSpace(_viewModel.SelectedStep.VideoFile))
         {
             var textOnlyDialog = new TextOnlyStepWindow(
                 _viewModel.SelectedStep.Description,
@@ -416,7 +486,7 @@ public sealed partial class MainWindow : Window
             }
             var preview = new PreviewWindow(source, _viewModel.Settings.SensitiveConfirmationEnabled, true,
                 _viewModel.Settings.RecordingMode == RecordingMode.Simple, imageOverlays,
-                step.BaseImageIsEmptyCanvas);
+                step.BaseImageIsEmptyCanvas, _viewModel.Settings.ShowOcrButton);
             preview.SetExistingText(step.Description, step.Note, step.Caution);
             preview.Owner = this;
             if (preview.ShowDialog() == true && preview.AcceptedPng != null)

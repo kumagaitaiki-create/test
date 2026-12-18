@@ -46,4 +46,41 @@ public sealed class ManualGeneratorServiceTests
             Directory.Delete(directory, true);
         }
     }
+
+    [Fact]
+    public void Generate_IncludesVideoFilenameAndRelativeReference()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "manual-recorder-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(directory, "videos"));
+        var outputDirectory = Path.Combine(directory, "output");
+        Directory.CreateDirectory(outputDirectory);
+        var videoPath = Path.Combine(directory, "videos", "step-002.mp4");
+        var output = Path.Combine(outputDirectory, "manual.docx");
+        try
+        {
+            File.WriteAllBytes(videoPath, [0, 1, 2]);
+            var project = new ManualProject
+            {
+                Title = "動画付きマニュアル",
+                ProjectDirectory = directory
+            };
+            project.Steps.Add(new ManualStep
+            {
+                Description = "設定を変更する",
+                VideoFile = "videos/step-002.mp4"
+            });
+
+            new ManualGeneratorService().Generate(project, output);
+
+            using var document = WordprocessingDocument.Open(output, false);
+            var text = string.Concat(document.MainDocumentPart!.Document.Body!
+                .Descendants<Text>().Select(item => item.Text));
+            Assert.Contains("動画：step-002.mp4", text);
+            Assert.Contains("../videos/step-002.mp4", text);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
 }

@@ -92,6 +92,59 @@ public sealed class CoreTests
     }
 
     [Fact]
+    public void Project_SaveAndLoadPreservesRelativeVideoReference()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "manual-recorder-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(directory, "videos"));
+        try
+        {
+            File.WriteAllBytes(Path.Combine(directory, "videos", "step-001.mp4"), [0, 1, 2]);
+            var project = new ManualProject
+            {
+                Title = "動画付き手順",
+                ProjectDirectory = directory,
+                SaveDestination = Path.Combine(directory, "video.json")
+            };
+            project.Steps.Add(new ManualStep
+            {
+                Description = "設定を変更する",
+                ImageFile = "images/poster.png",
+                VideoFile = "videos/step-001.mp4"
+            });
+            Directory.CreateDirectory(Path.Combine(directory, "images"));
+            File.WriteAllBytes(Path.Combine(directory, "images", "poster.png"), [137, 80, 78, 71]);
+
+            var storage = new ProjectStorageService();
+            storage.Save(project, project.SaveDestination);
+            var loaded = storage.Load(project.SaveDestination);
+
+            Assert.Equal("videos/step-001.mp4", loaded.Steps[0].VideoFile);
+            Assert.Equal(Path.Combine(directory, "videos", "step-001.mp4"),
+                ProjectStorageService.ResolveProjectVideo(directory, loaded.Steps[0].VideoFile));
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [Fact]
+    public void Project_RejectsVideoReferencesOutsideProject()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "manual-recorder-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Assert.Throws<InvalidDataException>(() =>
+                ProjectStorageService.ResolveProjectVideo(directory, "../outside.mp4"));
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [Fact]
     public void Project_SaveAndLoadPreservesImageOverlayGeometryAndOrder()
     {
         var directory = Path.Combine(Path.GetTempPath(), "manual-recorder-" + Guid.NewGuid().ToString("N"));
@@ -216,6 +269,7 @@ public sealed class CoreTests
         Assert.True(settings.SensitiveConfirmationEnabled);
         Assert.False(settings.FullScreenEnabled);
         Assert.Equal("", settings.HotKey);
+        Assert.False(settings.ShowOcrButton);
     }
 
     [Fact]
@@ -283,7 +337,7 @@ public sealed class CoreTests
     [Fact]
     public void ManualStep_NumberAndDescriptionRaiseDisplayTextNotifications()
     {
-        var step = new ManualStep { Description = "A" };
+        var step = new ManualStep { Description = "A", ImageFile = "images/a.png" };
         var notifications = new List<string>();
         step.PropertyChanged += (_, e) =>
         {
@@ -296,7 +350,10 @@ public sealed class CoreTests
 
         Assert.Contains(nameof(ManualStep.Number), notifications);
         Assert.Contains(nameof(ManualStep.DisplayText), notifications);
-        Assert.Equal("手順2：B", step.DisplayText);
+        Assert.Equal("手順2：B [画像]", step.DisplayText);
+        step.VideoFile = "videos/a.mp4";
+        Assert.Contains(nameof(ManualStep.DisplayText), notifications);
+        Assert.Equal("手順2：B [動画]", step.DisplayText);
     }
 
     [Fact]

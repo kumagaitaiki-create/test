@@ -57,7 +57,6 @@ public sealed class MainViewModel : ObservableObject
         SaveCommand = new RelayCommand(_ => SaveProject());
         SaveAsCommand = new RelayCommand(_ => SaveProjectAs());
         GenerateCommand = new RelayCommand(_ => GenerateWord(), _ => Project.Steps.Count > 0);
-        OpenDestinationCommand = new RelayCommand(_ => OpenDestination());
         DeleteCommand = new RelayCommand(_ => DeleteSelected(), _ => SelectedStep != null);
         MoveUpCommand = new RelayCommand(_ => MoveSelected(-1), _ => CanMove(-1));
         MoveDownCommand = new RelayCommand(_ => MoveSelected(1), _ => CanMove(1));
@@ -177,7 +176,6 @@ public sealed class MainViewModel : ObservableObject
     public ICommand SaveCommand { get; }
     public ICommand SaveAsCommand { get; }
     public ICommand GenerateCommand { get; }
-    public ICommand OpenDestinationCommand { get; }
     public ICommand DeleteCommand { get; }
     public ICommand MoveUpCommand { get; }
     public ICommand MoveDownCommand { get; }
@@ -242,6 +240,57 @@ public sealed class MainViewModel : ObservableObject
             Note = note,
             Caution = caution
         }, "テキストのみの手順を登録しました。");
+    }
+
+    public void RegisterVideoStep(
+        string description,
+        string note,
+        string caution,
+        string sourceVideo,
+        byte[] posterPng)
+    {
+        if (string.IsNullOrWhiteSpace(description))
+            throw new ArgumentException("操作説明を入力してください。");
+        if (string.IsNullOrWhiteSpace(Project.ProjectDirectory) && !EnsureProjectDirectory(true))
+            throw new OperationCanceledException("プロジェクトの保存先がキャンセルされました。");
+
+        var source = Path.GetFullPath(sourceVideo);
+        var info = new FileInfo(source);
+        if (!info.Exists || info.Length is <= 0 or > 1024L * 1024 * 1024)
+            throw new InvalidDataException("録画ファイルが見つからないか、1GBを超えています。");
+
+        var imageFile = CreateStepImageFile(Project.Steps.Count + 1);
+        var videoFile = Path.Combine("videos",
+            $"step-{Project.Steps.Count + 1:000}-{Guid.NewGuid():N}.mp4").Replace('\\', '/');
+        var destination = ProjectStorageService.ResolveProjectVideo(Project.ProjectDirectory, videoFile);
+        var directory = Path.GetDirectoryName(destination)
+            ?? throw new InvalidOperationException("動画の保存先フォルダーを取得できません。");
+        Directory.CreateDirectory(directory);
+        var temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            WriteImageAsset(imageFile, posterPng);
+            File.Copy(source, temporary, false);
+            File.Move(temporary, destination, false);
+        }
+        catch
+        {
+            if (File.Exists(temporary))
+                File.Delete(temporary);
+            var posterPath = ProjectStorageService.ResolveProjectImage(Project.ProjectDirectory, imageFile);
+            if (File.Exists(posterPath))
+                File.Delete(posterPath);
+            throw;
+        }
+
+        AddStep(new ManualStep
+        {
+            Description = description,
+            Note = note,
+            Caution = caution,
+            ImageFile = imageFile,
+            VideoFile = videoFile
+        }, "動画付き手順を登録しました。");
     }
 
     private void AddStep(ManualStep step, string status)
@@ -551,14 +600,6 @@ public sealed class MainViewModel : ObservableObject
         }
     }
 
-    private void OpenDestination()
-    {
-        var path = !string.IsNullOrWhiteSpace(Project.ProjectDirectory)
-            ? Project.ProjectDirectory
-            : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        OpenFolder(path);
-    }
-
     private static void OpenFolder(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -607,7 +648,7 @@ public sealed class MainViewModel : ObservableObject
         var index = Project.Steps.IndexOf(stepToDelete);
         var referencedElsewhere = Project.Steps
             .Where(step => !ReferenceEquals(step, stepToDelete))
-            .SelectMany(step => new[] { step.ImageFile, step.BaseImageFile }
+            .SelectMany(step => new[] { step.ImageFile, step.BaseImageFile, step.VideoFile }
                 .Concat(step.ImageOverlays.Select(overlay => overlay.ImageFile)))
             .Where(file => !string.IsNullOrWhiteSpace(file))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -629,6 +670,23 @@ public sealed class MainViewModel : ObservableObject
             catch
             {
                 // Keep deletion confirmation independent from an already missing image.
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(stepToDelete.VideoFile) &&
+            !referencedElsewhere.Contains(stepToDelete.VideoFile))
+        {
+            try
+            {
+                var videoPath = ProjectStorageService.ResolveProjectVideo(
+                    Project.ProjectDirectory, stepToDelete.VideoFile);
+                if (File.Exists(videoPath))
+                    File.Delete(videoPath);
+            }
+            catch (Exception exception) when (
+                exception is IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show(exception.Message, "動画ファイルを削除できません",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
         Project.Steps.RemoveAt(index);
@@ -683,6 +741,7 @@ public sealed class MainViewModel : ObservableObject
             Note = SelectedStep.Note,
             Caution = SelectedStep.Caution,
             ImageFile = SelectedStep.ImageFile,
+            VideoFile = SelectedStep.VideoFile,
             BaseImageFile = SelectedStep.BaseImageFile,
             BaseImageIsEmptyCanvas = SelectedStep.BaseImageIsEmptyCanvas,
             ImageOverlays = SelectedStep.ImageOverlays

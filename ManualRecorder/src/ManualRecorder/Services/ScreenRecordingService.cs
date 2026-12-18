@@ -42,6 +42,15 @@ public sealed class ScreenRecordingService : IAsyncDisposable
     public bool IsRecording => _recordingTask is { IsCompleted: false };
     public bool IsPaused => !_resumeEvent.IsSet;
     public bool TargetWindowClosed => _targetWindowClosed;
+    public byte[]? PosterPng { get; private set; }
+
+    public string DetachTemporaryFile()
+    {
+        var path = _temporaryFile
+            ?? throw new InvalidOperationException("録画ファイルがありません。");
+        _temporaryFile = null;
+        return path;
+    }
 
     public Task<string> StartAsync(
         ScreenRecordingTarget target,
@@ -59,6 +68,7 @@ public sealed class ScreenRecordingService : IAsyncDisposable
 
         _resumeEvent.Set();
         _targetWindowClosed = false;
+        PosterPng = null;
         _stopSource?.Dispose();
         var stopSource = new CancellationTokenSource();
         _stopSource = stopSource;
@@ -139,6 +149,11 @@ public sealed class ScreenRecordingService : IAsyncDisposable
         try
         {
             firstFrame = CaptureFrame(target);
+            using (var poster = new MemoryStream())
+            {
+                firstFrame.Save(poster, ImageFormat.Png);
+                PosterPng = poster.ToArray();
+            }
             var width = firstFrame.Width & ~1;
             var height = firstFrame.Height & ~1;
             if (width < 2 || height < 2)

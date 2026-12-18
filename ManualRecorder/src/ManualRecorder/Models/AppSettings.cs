@@ -23,4 +23,5 @@ public sealed class AppSettings
     public string ImageSaveDirectory { get; set; } = "";
     public bool RememberSettings { get; set; } = true;
     public RecordingMode RecordingMode { get; set; } = RecordingMode.Normal;
+    public bool ShowOcrButton { get; set; }
 }

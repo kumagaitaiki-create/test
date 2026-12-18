@@ -33,8 +33,13 @@
           <WrapPanel>
             <Button Content="画面を撮影して追加" Click="CaptureButton_Click"
                     ToolTip="画面を撮影し、説明や注意事項を付けて手順に追加します"/>
-            <Button Content="画面録画" Click="ScreenRecordingButton_Click"
-                    ToolTip="対象を選択し、明示的に開始した画面録画をMP4で保存します"/>
+            <Button Content="画像を挿入して追加" Click="InsertImageButton_Click"
+                    ToolTip="PC内の画像を選択して手順として追加します"/>
+            <Button Content="画面を録画して追加（準備中）" Click="ScreenRecordingButton_Click"
+                    IsEnabled="False"
+                    ToolTip="マスキング前の動画を登録しないよう、動画編集機能の実装まで無効です"/>
+            <Button Content="画面録画を保存" Click="ScreenRecordingSaveButton_Click"
+                    ToolTip="動画をプレビューしてからMP4として保存します"/>
             <Button Content="写真なし手順を追加" Click="AddTextOnlyStepButton_Click"
                     ToolTip="画像を使わず、文章だけの手順を追加します"/>
           </WrapPanel>
@@ -45,7 +50,6 @@
           <TextBlock Text="補助" FontWeight="SemiBold" Foreground="#475569" Margin="3,0,3,4"/>
           <WrapPanel>
             <Button Content="設定" Click="SettingsButton_Click"/>
-            <Button Content="保存先を開く" Command="{Binding OpenDestinationCommand}"/>
           </WrapPanel>
         </StackPanel>
       </Border>
@@ -95,14 +99,15 @@
       </Grid.ColumnDefinitions>
       <DockPanel>
         <TextBlock DockPanel.Dock="Top" Text="手順一覧" FontSize="15" FontWeight="Bold" Margin="0,0,0,6"/>
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,6,0,0">
+        <WrapPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
           <Button Content="説明を編集" Click="EditStepButton_Click"/>
           <Button Content="画像編集・挿入" Click="EditImageButton_Click"/>
+          <Button Content="動画再生" Click="PlayVideoButton_Click"/>
           <Button Content="複製" Command="{Binding DuplicateCommand}"/>
           <Button Content="削除" Command="{Binding DeleteCommand}"/>
           <Button Content="↑" Command="{Binding MoveUpCommand}"/>
           <Button Content="↓" Command="{Binding MoveDownCommand}"/>
-        </StackPanel>
+        </WrapPanel>
         <Grid>
           <ListBox x:Name="StepsListBox" ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}"
                    DisplayMemberPath="DisplayText" AllowDrop="True"

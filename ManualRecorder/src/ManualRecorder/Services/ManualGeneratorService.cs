@@ -52,6 +52,17 @@ public sealed class ManualGeneratorService
                         }
                         body.Append(CreateImageParagraph(main, imagePath));
                     }
+                    if (!string.IsNullOrWhiteSpace(step.VideoFile))
+                    {
+                        var videoPath = ProjectStorageService.ResolveProjectVideo(
+                            project.ProjectDirectory, step.VideoFile);
+                        if (!File.Exists(videoPath))
+                            throw new InvalidDataException($"手順{step.Number}の動画が見つかりません。");
+                        body.Append(CreateParagraph($"動画：{Path.GetFileName(videoPath)}"));
+                        var relativeVideoPath = Path.GetRelativePath(
+                            Path.GetDirectoryName(destination) ?? ".", videoPath).Replace('\\', '/');
+                        body.Append(CreateParagraph($"動画参照先：{relativeVideoPath}"));
+                    }
                     if (!string.IsNullOrWhiteSpace(step.Note))
                     {
                         body.Append(CreateParagraph("補足説明：" + step.Note));

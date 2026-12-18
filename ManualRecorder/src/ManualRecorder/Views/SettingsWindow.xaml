@@ -13,6 +13,7 @@
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
       <RowDefinition Height="*"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
@@ -32,7 +33,9 @@
           <ComboBoxItem Content="簡易モード（登録に必要な操作を優先）"/>
         </ComboBox>
       </GroupBox>
-    <Grid Grid.Row="7" Margin="0,10,0,0">
+    <CheckBox x:Name="ShowOcrCheck" Grid.Row="7"
+              Content="OCRボタンを表示する" Margin="0,8,0,0"/>
+    <Grid Grid.Row="8" Margin="0,10,0,0">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="150"/>
         <ColumnDefinition Width="*"/>
@@ -51,7 +54,7 @@
       <TextBox x:Name="ImageDirectoryBox" Grid.Row="1" Grid.Column="1" Margin="0,8,4,0"/>
       <Button x:Name="DirectoryButton" Grid.Row="1" Grid.Column="2" Content="選択" Margin="0,8,0,0" Click="DirectoryButton_Click"/>
     </Grid>
-    <StackPanel Grid.Row="9" Orientation="Horizontal" HorizontalAlignment="Right">
+    <StackPanel Grid.Row="10" Orientation="Horizontal" HorizontalAlignment="Right">
       <Button Content="キャンセル" IsCancel="True"/>
       <Button Content="設定を保存" IsDefault="True" Click="Save_Click"/>
     </StackPanel>

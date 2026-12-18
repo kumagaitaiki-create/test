@@ -74,12 +74,14 @@ public sealed partial class PreviewWindow : Window
         bool isReplacement,
         bool simpleMode = false,
         IEnumerable<EditableAnnotation>? imageOverlays = null,
-        bool baseImageIsEmptyCanvas = false)
+        bool baseImageIsEmptyCanvas = false,
+        bool showOcrButton = false)
     {
         InitializeComponent();
         Owner = Application.Current.MainWindow;
         _editor = new ImageEditorService(image, imageOverlays, baseImageIsEmptyCanvas);
         _sensitiveConfirmation = sensitiveConfirmation;
+        OcrButton.Visibility = showOcrButton ? Visibility.Visible : Visibility.Collapsed;
         EditToolsExpander.IsExpanded = !simpleMode;
         if (simpleMode)
         {
@@ -914,12 +916,8 @@ public sealed partial class PreviewWindow : Window
         }
         UndoButton.IsEnabled = _editor.CanUndo;
         RedoButton.IsEnabled = _editor.CanRedo;
-        UndoButton.ToolTip = _editor.NextUndoDescription == null
-            ? "元に戻す（Ctrl + Z）"
-            : $"元に戻す: {_editor.NextUndoDescription}（Ctrl + Z）";
-        RedoButton.ToolTip = _editor.NextRedoDescription == null
-            ? "やり直す（Ctrl + Y / Ctrl + Shift + Z）"
-            : $"やり直す: {_editor.NextRedoDescription}（Ctrl + Y）";
+        UndoButton.ToolTip = "元に戻す（Ctrl + Z）";
+        RedoButton.ToolTip = "やり直す（Ctrl + Y）";
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)

@@ -114,7 +114,7 @@
           <Button Content="先頭から再生" Click="Replay_Click"/>
           <Button x:Name="PlayPauseButton" Content="再生" Click="PlayPause_Click"/>
           <Button Content="破棄" Click="Discard_Click"/>
-          <Button Content="保存..." IsDefault="True" Click="Save_Click"/>
+          <Button x:Name="SaveButton" Content="保存..." IsDefault="True" Click="Save_Click"/>
         </StackPanel>
       </DockPanel>
     </Grid>
