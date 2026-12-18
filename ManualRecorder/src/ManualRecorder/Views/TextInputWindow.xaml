@@ -14,8 +14,7 @@
         <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
       <TextBlock Text="画像に追加する文字（500文字以内）" VerticalAlignment="Center"/>
-      <Button x:Name="TextCorrectionButton" Grid.Column="1" Content="AIで文章を整える"
-              Click="TextCorrectionButton_Click" Visibility="Collapsed"/>
+      <Button x:Name="TemplateButton" Grid.Column="1" Content="テンプレートから入力"/>
     </Grid>
     <TextBox x:Name="TextBox" Grid.Row="1" Margin="0,8" MaxLength="500"/>
     <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">

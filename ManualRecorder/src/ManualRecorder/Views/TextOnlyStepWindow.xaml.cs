@@ -4,8 +4,6 @@ namespace ManualRecorder.Views;
 
 public sealed partial class TextOnlyStepWindow : Window
 {
-    private readonly string _textCorrectionModelDirectory;
-
     public string StepDescription => DescriptionBox.Text.Trim();
     public string StepNote => NoteBox.Text.Trim();
     public string StepCaution => CautionBox.Text.Trim();
@@ -14,12 +12,9 @@ public sealed partial class TextOnlyStepWindow : Window
         string? description = null,
         string? note = null,
         string? caution = null,
-        bool isEditing = false,
-        bool textCorrectionEnabled = false,
-        string textCorrectionModelDirectory = "")
+        bool isEditing = false)
     {
         InitializeComponent();
-        _textCorrectionModelDirectory = textCorrectionModelDirectory;
         DescriptionBox.Text = description ?? "";
         NoteBox.Text = note ?? "";
         CautionBox.Text = caution ?? "";
@@ -28,24 +23,15 @@ public sealed partial class TextOnlyStepWindow : Window
             Title = "テキストのみの手順を編集";
             SubmitButton.Content = "変更を保存";
         }
-        TextCorrectionButton.Visibility = textCorrectionEnabled ? Visibility.Visible : Visibility.Collapsed;
         Loaded += (_, _) => DescriptionBox.Focus();
+        TemplateButton.Click += TemplateButton_Click;
     }
 
-    private void TextCorrectionButton_Click(object sender, RoutedEventArgs e)
+    private void TemplateButton_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(StepDescription))
-        {
-            MessageBox.Show(this, "先に操作説明を入力してください。", "AI文章添削",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        var dialog = new TextCorrectionWindow(StepDescription, _textCorrectionModelDirectory) { Owner = this };
+        var dialog = new TemplateSelectionWindow { Owner = this };
         if (dialog.ShowDialog() == true)
-        {
-            DescriptionBox.Text = dialog.CorrectedText;
-        }
+            DescriptionBox.Text = dialog.SelectedText;
     }
 
     private void Add_Click(object sender, RoutedEventArgs e)

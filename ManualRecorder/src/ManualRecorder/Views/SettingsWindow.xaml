@@ -26,29 +26,12 @@
     <CheckBox x:Name="SensitiveCheck" Grid.Row="3" Content="保存前に機密情報を確認" Margin="0,4"/>
     <CheckBox x:Name="FullScreenCheck" Grid.Row="4" Content="画面全体撮影を有効化" Checked="FullScreenCheck_Checked" Margin="0,4"/>
     <CheckBox x:Name="RememberCheck" Grid.Row="5" Content="前回の設定を保持" Margin="0,4"/>
-    <GroupBox Grid.Row="6" Header="ローカルAI文章添削" Padding="8" Margin="0,8,0,0">
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="120"/>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="Auto"/>
-        </Grid.ColumnDefinitions>
-        <Grid.RowDefinitions>
-          <RowDefinition Height="Auto"/>
-          <RowDefinition Height="Auto"/>
-          <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-        <CheckBox x:Name="TextCorrectionEnabledCheck" Grid.ColumnSpan="3"
-                  Content="入力した操作説明文をAIで添削する（初期設定では無効）" Margin="0,0,0,6"/>
-        <TextBlock Grid.Row="1" Text="モデルフォルダー" VerticalAlignment="Center"/>
-        <TextBox x:Name="TextCorrectionModelDirectoryBox" Grid.Row="1" Grid.Column="1"
-                 Margin="0,0,6,0"/>
-        <Button Grid.Row="1" Grid.Column="2" Content="選択" Click="TextCorrectionDirectoryButton_Click"/>
-        <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Margin="0,6,0,0"
-                   Foreground="#64748B" TextWrapping="Wrap"
-                   Text="Qwen3-0.6B INT4（上流モデルApache-2.0、モデル約500MiB）。ONNX Runtime GenAI用モデルを別途入手し、CPU INT4フォルダーを指定してください。自動ダウンロード・更新・外部送信は行いません。"/>
-      </Grid>
-    </GroupBox>
+      <GroupBox Grid.Row="6" Header="撮影モード" Padding="8" Margin="0,8,0,0">
+        <ComboBox x:Name="RecordingModeBox">
+          <ComboBoxItem Content="通常モード（画像編集ツールを表示）"/>
+          <ComboBoxItem Content="簡易モード（登録に必要な操作を優先）"/>
+        </ComboBox>
+      </GroupBox>
     <Grid Grid.Row="7" Margin="0,10,0,0">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="150"/>

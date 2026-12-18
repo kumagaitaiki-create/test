@@ -1,0 +1,42 @@
+<Window x:Class="ManualRecorder.Views.TemplateSelectionWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="操作説明テンプレート" Height="520" Width="620"
+        WindowStartupLocation="CenterOwner">
+  <Grid Margin="12">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="260"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+    <TextBox x:Name="SearchBox" TextChanged="SearchBox_TextChanged"
+             Margin="0,0,8,8"/>
+    <ListBox x:Name="TemplateList" Grid.Row="1" Margin="0,0,8,8"
+             SelectionChanged="TemplateList_SelectionChanged"/>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,8,0">
+      <Button Content="追加" Click="AddTemplate_Click"/>
+      <Button Content="編集" Click="EditTemplate_Click"/>
+      <Button Content="削除" Click="DeleteTemplate_Click"/>
+    </StackPanel>
+    <StackPanel Grid.Column="1" Grid.RowSpan="3">
+      <TextBlock Text="テンプレート名"/>
+      <TextBox x:Name="NameBox" Margin="0,4,0,8" IsEnabled="False"/>
+      <TextBlock Text="テンプレート本文"/>
+      <TextBox x:Name="TextBox" Height="100" TextWrapping="Wrap"
+               AcceptsReturn="True" IsEnabled="False"/>
+      <TextBlock Text="対象名（空欄可）" Margin="0,8,0,0"/>
+      <TextBox x:Name="TargetBox" Margin="0,4,0,8"
+               TextChanged="TargetBox_TextChanged"/>
+      <TextBlock Text="反映後の文章"/>
+      <TextBox x:Name="PreviewBox" Height="100" TextWrapping="Wrap"
+               AcceptsReturn="True" IsReadOnly="True"/>
+      <Button Content="この文章を使用" IsDefault="True"
+              HorizontalAlignment="Right" Margin="0,12,0,0"
+              Click="UseTemplate_Click"/>
+    </StackPanel>
+  </Grid>
+</Window>

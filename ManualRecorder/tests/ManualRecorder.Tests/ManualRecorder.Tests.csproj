@@ -18,6 +18,9 @@
     <Compile Include="..\..\src\ManualRecorder\Models\ManualStep.cs" Link="Linked\ManualStep.cs" />
     <Compile Include="..\..\src\ManualRecorder\Models\ManualProject.cs" Link="Linked\ManualProject.cs" />
     <Compile Include="..\..\src\ManualRecorder\Models\AppSettings.cs" Link="Linked\AppSettings.cs" />
+    <Compile Include="..\..\src\ManualRecorder\Models\DescriptionTemplate.cs" Link="Linked\DescriptionTemplate.cs" />
     <Compile Include="..\..\src\ManualRecorder\Services\ProjectStorageService.cs" Link="Linked\ProjectStorageService.cs" />
+    <Compile Include="..\..\src\ManualRecorder\Services\DescriptionTemplateService.cs" Link="Linked\DescriptionTemplateService.cs" />
+    <Compile Include="..\..\src\ManualRecorder\Services\RecoveryStorageService.cs" Link="Linked\RecoveryStorageService.cs" />
   </ItemGroup>
 </Project>

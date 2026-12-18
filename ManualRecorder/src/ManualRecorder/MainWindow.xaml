@@ -101,8 +101,12 @@
           <Button Content="↓" Command="{Binding MoveDownCommand}"/>
         </StackPanel>
         <Grid>
-          <ListBox ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}"
-                   DisplayMemberPath="DisplayText"/>
+          <ListBox x:Name="StepsListBox" ItemsSource="{Binding Steps}" SelectedItem="{Binding SelectedStep}"
+                   DisplayMemberPath="DisplayText" AllowDrop="True"
+                   PreviewMouseLeftButtonDown="StepsListBox_PreviewMouseLeftButtonDown"
+                   PreviewMouseMove="StepsListBox_PreviewMouseMove"
+                   Drop="StepsListBox_Drop"
+                   DragOver="StepsListBox_DragOver"/>
           <Border Background="White" IsHitTestVisible="False" Padding="18">
             <Border.Style>
               <Style TargetType="Border">

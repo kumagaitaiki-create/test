@@ -3,9 +3,11 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using ManualRecorder.Helpers;
 using ManualRecorder.Models;
 using ManualRecorder.Services;
@@ -19,11 +21,24 @@ public sealed class MainViewModel : ObservableObject
     private ManualStep? _selectedStep;
     private BitmapSource? _selectedPreview;
     private string _status = "新しいマニュアルを作成してください。";
+    private readonly DispatcherTimer _autoSaveTimer = new();
+    private readonly RecoveryStorageService _recoveryStorage = new();
+    private readonly object _saveGate = new();
+    private bool _saveInProgress;
 
     public MainViewModel()
     {
         Project = new ManualProject();
         Settings = _settingsStorage.Load();
+        Project.PropertyChanged += Project_PropertyChanged;
+        Project.Steps.CollectionChanged += (_, _) =>
+        {
+            SubscribeToSteps();
+            ScheduleAutoSave();
+        };
+        SubscribeToSteps();
+        _autoSaveTimer.Interval = TimeSpan.FromSeconds(5);
+        _autoSaveTimer.Tick += AutoSaveTimer_Tick;
         NewCommand = new RelayCommand(_ => NewProject());
         OpenCommand = new RelayCommand(_ => OpenProject());
         SaveCommand = new RelayCommand(_ => SaveProject());
@@ -34,6 +49,86 @@ public sealed class MainViewModel : ObservableObject
         MoveUpCommand = new RelayCommand(_ => MoveSelected(-1), _ => CanMove(-1));
         MoveDownCommand = new RelayCommand(_ => MoveSelected(1), _ => CanMove(1));
     }
+
+    private void SubscribeToSteps()
+    {
+        foreach (var step in Project.Steps)
+            step.PropertyChanged -= Step_PropertyChanged;
+        foreach (var step in Project.Steps)
+            step.PropertyChanged += Step_PropertyChanged;
+    }
+
+    private void Project_PropertyChanged(object? sender, PropertyChangedEventArgs e) => ScheduleAutoSave();
+
+    private void Step_PropertyChanged(object? sender, PropertyChangedEventArgs e) => ScheduleAutoSave();
+
+    public void ScheduleAutoSave()
+    {
+        _autoSaveTimer.Stop();
+        _autoSaveTimer.Start();
+    }
+
+    private void AutoSaveTimer_Tick(object? sender, EventArgs e)
+    {
+        _autoSaveTimer.Stop();
+        lock (_saveGate)
+        {
+            if (_saveInProgress)
+                return;
+            _saveInProgress = true;
+        }
+        _ = System.Threading.Tasks.Task.Run(() =>
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(Project.SaveDestination) &&
+                    !string.IsNullOrWhiteSpace(Project.ProjectDirectory))
+                {
+                    _storage.Save(Project, Project.SaveDestination);
+                }
+                else
+                {
+                    _recoveryStorage.Save(Project);
+                }
+            }
+            catch (Exception ex)
+            {
+                Application.Current.Dispatcher.BeginInvoke(() =>
+                    MessageBox.Show(ex.Message, "自動保存に失敗しました",
+                        MessageBoxButton.OK, MessageBoxImage.Error));
+            }
+            finally
+            {
+                lock (_saveGate)
+                    _saveInProgress = false;
+            }
+        });
+    }
+
+    public IReadOnlyList<RecoveryCandidate> GetRecoveryCandidates()
+        => _recoveryStorage.FindCandidates();
+
+    public void RestoreRecovery(RecoveryCandidate candidate)
+    {
+        var restored = _recoveryStorage.Load(candidate.FilePath);
+        Project.Title = restored.Title;
+        Project.Overview = restored.Overview;
+        Project.Preparation = restored.Preparation;
+        Project.Completion = restored.Completion;
+        Project.ProjectDirectory = "";
+        Project.SaveDestination = "";
+        Project.CreatedAt = restored.CreatedAt;
+        Project.UpdatedAt = restored.UpdatedAt;
+        Project.Steps.Clear();
+        foreach (var step in restored.Steps)
+            Project.Steps.Add(step);
+        SelectedStep = Project.Steps.FirstOrDefault();
+        Status = $"復旧しました: {candidate.Title}";
+        ProjectChanged?.Invoke();
+    }
+
+    public void DeleteRecovery(RecoveryCandidate candidate)
+        => _recoveryStorage.Delete(candidate.FilePath);
 
     public ManualProject Project { get; }
     public AppSettings Settings { get; }
@@ -150,6 +245,7 @@ public sealed class MainViewModel : ObservableObject
         SelectedStep = step;
         Status = status;
         ProjectChanged?.Invoke();
+        ScheduleAutoSave();
     }
 
     public void ReplaceApprovedImage(ManualStep step, byte[] png)
@@ -203,6 +299,7 @@ public sealed class MainViewModel : ObservableObject
         SelectedPreview = null;
         LoadPreview();
         Status = "承認済みの画像に差し替えました。";
+        ScheduleAutoSave();
     }
 
     private void NewProject()
@@ -427,6 +524,7 @@ public sealed class MainViewModel : ObservableObject
         Project.Renumber();
         SelectedStep = Project.Steps.FirstOrDefault();
         Status = "手順を削除しました。";
+        ScheduleAutoSave();
     }
 
     private bool CanMove(int direction)
@@ -456,6 +554,40 @@ public sealed class MainViewModel : ObservableObject
         Project.Steps.Move(index, target);
         Project.Renumber();
         SelectedStep = step;
+    }
+
+    public void ReorderStep(ManualStep step, int targetIndex)
+    {
+        if (targetIndex < 0)
+        {
+            targetIndex = 0;
+        }
+        if (targetIndex > Project.Steps.Count)
+        {
+            targetIndex = Project.Steps.Count;
+        }
+        var currentIndex = Project.Steps.IndexOf(step);
+        if (currentIndex < 0)
+        {
+            return;
+        }
+        if (currentIndex == targetIndex)
+        {
+            return;
+        }
+        if (targetIndex > currentIndex)
+        {
+            targetIndex--;
+        }
+        if (targetIndex < 0 || targetIndex >= Project.Steps.Count)
+        {
+            return;
+        }
+        Project.Steps.Move(currentIndex, targetIndex);
+        Project.Renumber();
+        SelectedStep = step;
+        Status = "手順の順番を変更しました。";
+        ProjectChanged?.Invoke();
     }
 
     public static string SafeFileName(string value)

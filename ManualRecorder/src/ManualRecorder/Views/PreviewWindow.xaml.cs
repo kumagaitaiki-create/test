@@ -35,8 +35,6 @@ public sealed partial class PreviewWindow : Window
 
     private readonly ImageEditorService _editor;
     private readonly bool _sensitiveConfirmation;
-    private readonly bool _textCorrectionEnabled;
-    private readonly string _textCorrectionModelDirectory;
     private readonly Dictionary<Guid, FrameworkElement> _annotationVisuals = new();
     private readonly List<Thumb> _selectionHandles = new();
     private Guid? _selectedId;
@@ -70,32 +68,25 @@ public sealed partial class PreviewWindow : Window
         BitmapSource image,
         bool sensitiveConfirmation,
         bool isReplacement,
-        bool textCorrectionEnabled = false,
-        string textCorrectionModelDirectory = "")
+        bool simpleMode = false)
     {
         InitializeComponent();
         Owner = Application.Current.MainWindow;
         _editor = new ImageEditorService(image);
         _sensitiveConfirmation = sensitiveConfirmation;
-        _textCorrectionEnabled = textCorrectionEnabled;
-        _textCorrectionModelDirectory = textCorrectionModelDirectory;
-        if (textCorrectionEnabled)
+        EditToolsExpander.IsExpanded = !simpleMode;
+        if (simpleMode)
         {
-            TextCorrectionButton.IsEnabled = true;
-            TextCorrectionButton.ToolTip = "入力した文章だけをPC内で添削します。画像はAIに渡しません。";
-            TextCorrectionStatusText.Text = string.IsNullOrWhiteSpace(textCorrectionModelDirectory) ||
-                !Directory.Exists(textCorrectionModelDirectory)
-                ? "モデル未設定のため利用できません。設定を確認してください。"
-                : "画像は解析せず、文章だけを添削します。";
-        }
-        else
-        {
-            TextCorrectionStatusText.Text = "設定でAI文章添削を有効にすると利用できます。";
+            NoteLabel.Visibility = Visibility.Collapsed;
+            NoteBox.Visibility = Visibility.Collapsed;
+            CautionLabel.Visibility = Visibility.Collapsed;
+            CautionBox.Visibility = Visibility.Collapsed;
         }
         _editor.HistoryChanged += Editor_HistoryChanged;
         SizeChanged += (_, _) => Redraw();
         Loaded += (_, _) => Redraw();
         Closed += PreviewWindow_Closed;
+        TemplateButton.Click += TemplateButton_Click;
         UpdateHistoryButtons();
         UpdateEditModeHint();
     }
@@ -787,27 +778,12 @@ public sealed partial class PreviewWindow : Window
         }
     }
 
-    private void TextCorrectionButton_Click(object sender, RoutedEventArgs e)
+    private void TemplateButton_Click(object sender, RoutedEventArgs e)
     {
-        if (!_textCorrectionEnabled)
-        {
-            return;
-        }
-
-        var sourceText = DescriptionBox.Text == "この画面で行う操作を入力してください"
-            ? ""
-            : StepDescription;
-        if (string.IsNullOrWhiteSpace(sourceText))
-        {
-            MessageBox.Show(this, "先に操作説明を入力してください。", "AI文章添削",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        var dialog = new TextCorrectionWindow(sourceText, _textCorrectionModelDirectory) { Owner = this };
+        var dialog = new TemplateSelectionWindow { Owner = this };
         if (dialog.ShowDialog() == true)
         {
-            DescriptionBox.Text = dialog.CorrectedText;
+            DescriptionBox.Text = dialog.SelectedText;
             DescriptionBox.Foreground = Brushes.Black;
         }
     }

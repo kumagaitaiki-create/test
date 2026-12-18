@@ -10,7 +10,8 @@
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
-    <WrapPanel Orientation="Horizontal" Margin="0,0,0,8">
+    <Expander x:Name="EditToolsExpander" Header="画像編集ツール" IsExpanded="True" Margin="0,0,0,8">
+    <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
       <ComboBox x:Name="EditMode" Width="140" SelectedIndex="0" Margin="4"
                 SelectionChanged="EditMode_SelectionChanged">
         <ComboBoxItem Content="選択"/>
@@ -48,6 +49,7 @@
       <TextBlock x:Name="EditModeHint" Text="選択：注釈をクリックして移動やサイズ変更ができます。"
                  VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420" Margin="8"/>
     </WrapPanel>
+    </Expander>
     <Border Grid.Row="1" Background="#E7EDF3">
       <Canvas x:Name="ImageCanvas" ClipToBounds="True" Focusable="True"
               MouseLeftButtonDown="ImageCanvas_MouseLeftButtonDown"
@@ -69,16 +71,11 @@
       <TextBox x:Name="DescriptionBox" Grid.Column="1" Height="46" TextWrapping="Wrap" AcceptsReturn="True"
                Text="この画面で行う操作を入力してください" Foreground="Gray"
                GotFocus="DescriptionBox_GotFocus"/>
-      <StackPanel Grid.Column="2" Margin="4,0,0,0">
-        <Button x:Name="TextCorrectionButton" Content="AIで文章を整える"
-                Click="TextCorrectionButton_Click" IsEnabled="False"
-                ToolTip="設定でローカルAI文章添削を有効にしてください"/>
-        <TextBlock x:Name="TextCorrectionStatusText" FontSize="11" Foreground="#64748B"
-                   TextWrapping="Wrap" MaxWidth="190"/>
-      </StackPanel>
-      <TextBlock Grid.Row="1" Text="補足説明" Margin="4"/>
+      <Button x:Name="TemplateButton" Grid.Column="2" Content="テンプレートから入力"
+              Margin="4,0,0,0"/>
+      <TextBlock x:Name="NoteLabel" Grid.Row="1" Text="補足説明" Margin="4"/>
       <TextBox x:Name="NoteBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Margin="4"/>
-      <TextBlock Grid.Row="2" Text="注意事項" Margin="4"/>
+      <TextBlock x:Name="CautionLabel" Grid.Row="2" Text="注意事項" Margin="4"/>
       <TextBox x:Name="CautionBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="4"/>
     </Grid>
     <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">

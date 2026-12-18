@@ -4,44 +4,31 @@ namespace ManualRecorder.Views;
 
 public sealed partial class TextInputWindow : Window
 {
-    private readonly string _textCorrectionModelDirectory;
-
     public string InputText => TextBox.Text;
 
     public TextInputWindow(
-        string? initialText = null,
-        bool textCorrectionEnabled = false,
-        string textCorrectionModelDirectory = "")
+        string? initialText = null)
     {
         InitializeComponent();
-        _textCorrectionModelDirectory = textCorrectionModelDirectory;
         if (initialText != null)
         {
             TextBox.Text = initialText;
         }
-        TextCorrectionButton.Visibility = textCorrectionEnabled ? Visibility.Visible : Visibility.Collapsed;
         Loaded += (_, _) =>
         {
             TextBox.Focus();
             TextBox.SelectAll();
         };
+        TemplateButton.Click += TemplateButton_Click;
     }
 
-    private void TextCorrectionButton_Click(object sender, RoutedEventArgs e)
+    private void TemplateButton_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(InputText))
-        {
-            MessageBox.Show(this, "先に操作説明を入力してください。", "AI文章添削",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        var dialog = new TextCorrectionWindow(InputText, _textCorrectionModelDirectory) { Owner = this };
+        var dialog = new TemplateSelectionWindow { Owner = this };
         if (dialog.ShowDialog() == true)
-        {
-            TextBox.Text = dialog.CorrectedText;
-        }
+            TextBox.Text = dialog.SelectedText;
     }
+
 
     private void Add_Click(object sender, RoutedEventArgs e)
     {

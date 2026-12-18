@@ -2,7 +2,11 @@ using System;
 using System.ComponentModel;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ManualRecorder.Models;
@@ -19,6 +23,8 @@ public sealed partial class MainWindow : Window
     private HwndSource? _source;
     private const int HotKeyId = 7301;
     private bool _captureInProgress;
+    private ManualStep? _draggedStep;
+    private Point _dragStartPoint;
 
     public MainWindow()
     {
@@ -34,6 +40,18 @@ public sealed partial class MainWindow : Window
         _source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
         _source?.AddHook(HwndHook);
         RegisterHotKey();
+        var candidates = _viewModel.GetRecoveryCandidates();
+        if (candidates.Count > 0)
+        {
+            var recovery = new RecoveryWindow(candidates) { Owner = this };
+            if (recovery.ShowDialog() == true)
+            {
+                if (recovery.DiscardSelected && recovery.SelectedCandidate != null)
+                    _viewModel.DeleteRecovery(recovery.SelectedCandidate);
+                else if (recovery.SelectedCandidate != null)
+                    _viewModel.RestoreRecovery(recovery.SelectedCandidate);
+            }
+        }
     }
 
     private nint HwndHook(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
@@ -83,6 +101,65 @@ public sealed partial class MainWindow : Window
             : $"撮影ショートカット: {_viewModel.Settings.HotKey} 有効";
     }
 
+    private void StepsListBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        _dragStartPoint = e.GetPosition(null);
+        _draggedStep = null;
+        if (sender is not ListBox listBox)
+            return;
+        var hit = e.OriginalSource as DependencyObject;
+        var container = hit == null ? null : ItemsControl.ContainerFromElement(listBox, hit) as ListBoxItem;
+        if (container?.Content is ManualStep step)
+            _draggedStep = step;
+    }
+
+    private void StepsListBox_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _draggedStep == null)
+            return;
+        var position = e.GetPosition(null);
+        if (Math.Abs(position.X - _dragStartPoint.X) < 5 &&
+            Math.Abs(position.Y - _dragStartPoint.Y) < 5)
+            return;
+        DragDrop.DoDragDrop(StepsListBox, _draggedStep, DragDropEffects.Move);
+    }
+
+    private void StepsListBox_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(typeof(ManualStep))
+            ? DragDropEffects.Move
+            : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void StepsListBox_Drop(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(typeof(ManualStep)) ||
+            e.Data.GetData(typeof(ManualStep)) is not ManualStep step)
+            return;
+        var position = e.GetPosition(StepsListBox);
+        var targetIndex = 0;
+        var found = false;
+        for (var i = 0; i < _viewModel.Steps.Count; i++)
+        {
+            if (StepsListBox.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement container)
+                continue;
+            var bounds = VisualTreeHelper.GetDescendantBounds(container);
+            var topLeft = container.TranslatePoint(new Point(0, 0), StepsListBox);
+            var itemBounds = new Rect(topLeft, new Size(bounds.Width, bounds.Height));
+            if (position.Y < itemBounds.Top + itemBounds.Height / 2)
+            {
+                targetIndex = i;
+                found = true;
+                break;
+            }
+        }
+        if (!found)
+            targetIndex = _viewModel.Steps.Count;
+        _viewModel.ReorderStep(step, targetIndex);
+        e.Handled = true;
+    }
+
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
         UnregisterHotKey();
@@ -96,9 +173,7 @@ public sealed partial class MainWindow : Window
 
     private void AddTextOnlyStepButton_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new TextOnlyStepWindow(
-            textCorrectionEnabled: _viewModel.Settings.TextCorrectionEnabled,
-            textCorrectionModelDirectory: _viewModel.Settings.TextCorrectionModelDirectory)
+        var dialog = new TextOnlyStepWindow()
         {
             Owner = this
         };
@@ -135,7 +210,7 @@ public sealed partial class MainWindow : Window
         try
         {
             BitmapSource image;
-            if (_viewModel.Settings.CaptureMode == CaptureMode.FullScreen)
+            if (_viewModel.Settings.CaptureMode == Models.CaptureMode.FullScreen)
             {
                 if (!_viewModel.Settings.FullScreenEnabled)
                 {
@@ -151,7 +226,7 @@ public sealed partial class MainWindow : Window
                 await WaitForDesktopCompositionAsync();
                 image = await Task.Run(_screenshot.CaptureFullScreen);
             }
-            else if (_viewModel.Settings.CaptureMode == CaptureMode.Region)
+            else if (_viewModel.Settings.CaptureMode == Models.CaptureMode.Region)
             {
                 var region = ShowRegionPicker();
                 if (region == null)
@@ -215,8 +290,7 @@ public sealed partial class MainWindow : Window
     private void ShowPreview(BitmapSource image)
     {
         var preview = new PreviewWindow(image, _viewModel.Settings.SensitiveConfirmationEnabled, false,
-            _viewModel.Settings.TextCorrectionEnabled,
-            _viewModel.Settings.TextCorrectionModelDirectory);
+            _viewModel.Settings.RecordingMode == RecordingMode.Simple);
         preview.Owner = this;
         if (preview.ShowDialog() != true)
         {
@@ -265,9 +339,7 @@ public sealed partial class MainWindow : Window
                 _viewModel.SelectedStep.Description,
                 _viewModel.SelectedStep.Note,
                 _viewModel.SelectedStep.Caution,
-                isEditing: true,
-                textCorrectionEnabled: _viewModel.Settings.TextCorrectionEnabled,
-                textCorrectionModelDirectory: _viewModel.Settings.TextCorrectionModelDirectory)
+                isEditing: true)
             {
                 Owner = this
             };
@@ -279,9 +351,7 @@ public sealed partial class MainWindow : Window
             }
             return;
         }
-        var dialog = new TextInputWindow(_viewModel.SelectedStep.Description,
-            _viewModel.Settings.TextCorrectionEnabled,
-            _viewModel.Settings.TextCorrectionModelDirectory);
+        var dialog = new TextInputWindow(_viewModel.SelectedStep.Description);
         dialog.Owner = this;
         if (dialog.ShowDialog() != true)
         {
@@ -309,8 +379,7 @@ public sealed partial class MainWindow : Window
                 _viewModel.Project.ProjectDirectory, _viewModel.SelectedStep.ImageFile);
             var source = BitmapImageFileLoader.LoadFromFile(path);
             var preview = new PreviewWindow(source, _viewModel.Settings.SensitiveConfirmationEnabled, true,
-                _viewModel.Settings.TextCorrectionEnabled,
-                _viewModel.Settings.TextCorrectionModelDirectory);
+                _viewModel.Settings.RecordingMode == RecordingMode.Simple);
             preview.SetExistingText(_viewModel.SelectedStep.Description,
                 _viewModel.SelectedStep.Note, _viewModel.SelectedStep.Caution);
             preview.Owner = this;

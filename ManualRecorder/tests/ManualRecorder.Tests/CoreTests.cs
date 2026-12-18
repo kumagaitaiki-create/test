@@ -135,8 +135,6 @@ public sealed class CoreTests
         Assert.True(settings.SensitiveConfirmationEnabled);
         Assert.False(settings.FullScreenEnabled);
         Assert.Equal("", settings.HotKey);
-        Assert.False(settings.TextCorrectionEnabled);
-        Assert.Equal("", settings.TextCorrectionModelDirectory);
     }
 
     [Fact]
@@ -145,6 +143,61 @@ public sealed class CoreTests
         var name = SafeFileNameForTest("日本/<語>:テスト");
         Assert.DoesNotContain("/", name);
         Assert.DoesNotContain(":", name);
+    }
+
+    [Fact]
+    public void DescriptionTemplate_AppliesTargetAndKeepsTemplateEditable()
+    {
+        var template = "「〇〇」ボタンをクリックしてください。";
+        var applied = DescriptionTemplateService.ApplyTarget(template, "保存");
+        Assert.Equal("「保存」ボタンをクリックしてください。", applied);
+        Assert.Equal("「〇〇」ボタンをクリックしてください。", template);
+    }
+
+    [Fact]
+    public void Project_ReorderKeepsStepAndImageAssociation()
+    {
+        var project = new ManualProject();
+        var first = new ManualStep { Description = "first", ImageFile = "images/first.png" };
+        var second = new ManualStep { Description = "second", ImageFile = "images/second.png" };
+        project.Steps.Add(first);
+        project.Steps.Add(second);
+        project.Steps.Move(0, 1);
+        project.Renumber();
+        Assert.Equal("second", project.Steps[0].Description);
+        Assert.Equal("images/second.png", project.Steps[0].ImageFile);
+        Assert.Equal("first", project.Steps[1].Description);
+        Assert.Equal("images/first.png", project.Steps[1].ImageFile);
+    }
+
+    [Fact]
+    public void Recovery_SaveFindAndLoadRoundTripsProject()
+    {
+        var service = new RecoveryStorageService();
+        var project = new ManualProject
+        {
+            Title = "復旧テスト",
+            Overview = "概要",
+            Preparation = "準備",
+            Completion = "完了"
+        };
+        project.Steps.Add(new ManualStep { Description = "手順1" });
+        service.Save(project);
+        var candidate = service.FindCandidates()
+            .FirstOrDefault(c => c.Title == "復旧テスト");
+        Assert.NotNull(candidate);
+        try
+        {
+            var restored = service.Load(candidate.FilePath);
+            Assert.Equal("復旧テスト", restored.Title);
+            Assert.Equal("概要", restored.Overview);
+            Assert.Single(restored.Steps);
+            Assert.Equal("手順1", restored.Steps[0].Description);
+        }
+        finally
+        {
+            service.Delete(candidate.FilePath);
+        }
     }
 
     private static string SafeFileNameForTest(string value)

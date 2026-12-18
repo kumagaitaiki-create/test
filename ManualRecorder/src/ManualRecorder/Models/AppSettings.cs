@@ -7,6 +7,12 @@ public enum CaptureMode
     FullScreen
 }
 
+public enum RecordingMode
+{
+    Normal,
+    Simple
+}
+
 public sealed class AppSettings
 {
     public CaptureMode CaptureMode { get; set; } = CaptureMode.ActiveWindow;
@@ -16,6 +22,5 @@ public sealed class AppSettings
     public string HotKey { get; set; } = "";
     public string ImageSaveDirectory { get; set; } = "";
     public bool RememberSettings { get; set; } = true;
-    public bool TextCorrectionEnabled { get; set; }
-    public string TextCorrectionModelDirectory { get; set; } = "";
+    public RecordingMode RecordingMode { get; set; } = RecordingMode.Normal;
 }

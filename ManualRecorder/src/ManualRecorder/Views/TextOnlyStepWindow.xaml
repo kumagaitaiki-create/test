@@ -17,8 +17,7 @@
         <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
       <TextBlock Text="操作説明（必須）" VerticalAlignment="Center"/>
-      <Button x:Name="TextCorrectionButton" Grid.Column="1" Content="AIで文章を整える"
-              Click="TextCorrectionButton_Click" Visibility="Collapsed"/>
+      <Button x:Name="TemplateButton" Grid.Column="1" Content="テンプレートから入力"/>
     </Grid>
     <TextBox x:Name="DescriptionBox" Grid.Row="1" Margin="0,6,0,10"
              AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
